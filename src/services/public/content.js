@@ -117,6 +117,7 @@ export function mapActivityListItem(row, categories = []) {
   const attrs = row.attrs && typeof row.attrs === 'object' ? row.attrs : {}
   return {
     id: String(row.id),
+    slug: String(row.slug || ''),
     categoryId: String(row.categoryId || ''),
     tabId: String(row.tabId || ''),
     badge: row.badge || '',
@@ -174,6 +175,7 @@ export async function fetchActivityDetail(id, categories) {
 
   return {
     id: String(detailResult.id),
+    slug: String(detailResult.slug || ''),
     categoryId: String(detailResult.categoryId || ''),
     tabId: String(detailResult.tabId || ''),
     badge: detailResult.badge || '',

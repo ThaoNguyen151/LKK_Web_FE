@@ -43,6 +43,7 @@ import iconHDK from '@assets/images/activity/iconHDK.png'
 /**
  * @typedef {object} ActivityItem
  * @property {string} id
+ * @property {string} [slug]
  * @property {string} categoryId
  * @property {string} tabId
  * @property {string} badge
@@ -405,11 +406,14 @@ export function getActivityById(id) {
 }
 
 /**
+ * /activities/{nhóm}/{tag}/{slug} — ví dụ /activities/san-khau/thien-dang/giang-huong
  * @param {string} categoryId
- * @param {string} itemId
+ * @param {string} tabId
+ * @param {string} slug
  */
-export function activityDetailPath(categoryId, itemId) {
-  return `/activities/${categoryId}/${itemId}`
+export function activityDetailPath(categoryId, tabId, slug) {
+  if (!tabId) return `/activities/${categoryId}/${slug}`
+  return `/activities/${categoryId}/${tabId}/${slug}`
 }
 
 /**
@@ -494,13 +498,25 @@ export function parseActivityRoute(route, categories = ACTIVITY_CATEGORIES) {
   }
 
   const segment = parts[1]
+  const slugSegment = parts[2]
+  /** @param {string} value */
+  const slugLike = value =>
+    isActivityId(value) || /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(value)
 
-  // Ưu tiên tab id (phim-truyen-hinh, dien-anh, …)
+  // /activities/:category/:tag/:slug
+  if (slugSegment && slugLike(slugSegment)) {
+    const tabId = category.tabs.some(tab => tab.id === segment)
+      ? segment
+      : defaultTabId
+    return { categoryId, tabId, itemId: slugSegment }
+  }
+
+  // Ưu tiên tab id (thien-dang, dien-anh, …)
   if (category.tabs.some(tab => tab.id === segment)) {
     return { categoryId, tabId: segment, itemId: null }
   }
 
-  if (isActivityId(segment)) {
+  if (slugLike(segment)) {
     return { categoryId, tabId: defaultTabId, itemId: segment }
   }
 

@@ -1,3 +1,4 @@
+import { navigate } from '@utils'
 import { getAdminSession, logoutAdmin } from './authStore'
 
 export const API_ROOT = (
@@ -35,7 +36,7 @@ export async function api(path, options = {}) {
   }
   if (response.status === 401 && options.auth !== false) {
     logoutAdmin()
-    window.location.hash = '/admin/login'
+    navigate('/admin/login', true)
   }
   if (!response.ok) {
     const message = data?.error || data?.message || `Lỗi ${response.status}`

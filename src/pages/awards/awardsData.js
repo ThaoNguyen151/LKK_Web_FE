@@ -1,3 +1,4 @@
+import { ROUTES } from '@utils'
 import imageCupMV from '@assets/images/cup/MV.png'
 import imageCupHTV from '@assets/images/cup/HTV.png'
 import imageCupLHSK from '@assets/images/cup/LHSK.png'
@@ -247,4 +248,19 @@ export function getAwardByYear(year) {
  */
 export function awardYearPath(year) {
   return `/awards/${year}`
+}
+
+/**
+ * Năm trên đường dẫn, ví dụ `/awards/2024`.
+ * @param {string} route
+ * @returns {string | null}
+ */
+export function parseAwardYearFromRoute(route) {
+  if (!route.startsWith(ROUTES.AWARDS)) return null
+
+  const rest = route.slice(ROUTES.AWARDS.length).replace(/^\//, '')
+  if (!rest) return null
+
+  const year = rest.split('/')[0]
+  return /^\d{4}$/.test(year) ? year : null
 }

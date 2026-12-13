@@ -1,26 +1,23 @@
 import { useEffect, useState } from 'react'
 import { Home, Awards, News, Library, Activities, Contact, Admin } from '@pages'
-import { ROUTES } from '@utils'
+import { ROUTES, installAppLinks, readRoute } from '@utils'
 
-function useHashRoute() {
-  const getRoute = () => window.location.hash.slice(1) || ROUTES.HOME
-
-  const [route, setRoute] = useState(getRoute)
+function useRoute() {
+  const [route, setRoute] = useState(readRoute)
 
   useEffect(() => {
-    const onHashChange = () => {
-      setRoute(getRoute())
-    }
-
-    window.addEventListener('hashchange', onHashChange)
-    return () => window.removeEventListener('hashchange', onHashChange)
+    const onPop = () => setRoute(readRoute())
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
   }, [])
+
+  useEffect(() => installAppLinks(), [])
 
   return route
 }
 
 function App() {
-  const route = useHashRoute()
+  const route = useRoute()
 
   if (route === ROUTES.ADMIN || route.startsWith(`${ROUTES.ADMIN}/`)) {
     return <Admin route={route} />

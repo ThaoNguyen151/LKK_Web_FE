@@ -8,6 +8,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
+import { navigate } from '@utils'
 import { api } from '@services/admin/api'
 import {
   getAdminSession,
@@ -67,7 +68,7 @@ export function AdminProfile() {
       setNewPassword('')
       notify('Đã đổi mật khẩu. Hãy đăng nhập lại.')
       logoutAdmin()
-      window.location.hash = '/admin/login'
+      navigate('/admin/login', true)
     } catch (err) {
       setError(errorMessage(err))
     }

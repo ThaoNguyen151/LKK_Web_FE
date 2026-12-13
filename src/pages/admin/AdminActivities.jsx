@@ -16,7 +16,7 @@ import {
   Typography,
 } from '@mui/material'
 import { api } from '@services/admin/api'
-import { ROUTES } from '@utils'
+import { ROUTES, slugifyTitle } from '@utils'
 import { useNotify } from './notify'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 
@@ -236,7 +236,7 @@ export function AdminActivities({ categoryId, tagId }) {
           {backHref ? (
             <Button
               component="a"
-              href={`#${backHref}`}
+              href={`${backHref}`}
               startIcon={<ArrowBackIcon />}
             >
               Quay lại
@@ -258,8 +258,8 @@ export function AdminActivities({ categoryId, tagId }) {
               component="a"
               href={
                 categoryId
-                  ? `#${ROUTES.ADMIN}/activities/${categoryId}/${item.id}`
-                  : `#${ROUTES.ADMIN}/activities/${item.id}`
+                  ? `${ROUTES.ADMIN}/activities/${categoryId}/${item.id}`
+                  : `${ROUTES.ADMIN}/activities/${item.id}`
               }
               variant="outlined"
               sx={{ minHeight: 88, fontSize: '1.15rem', py: 2 }}
@@ -277,7 +277,7 @@ export function AdminActivities({ categoryId, tagId }) {
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <Button
           component="a"
-          href={`#${ROUTES.ADMIN}/activities/${categoryId}`}
+          href={`${ROUTES.ADMIN}/activities/${categoryId}`}
           startIcon={<ArrowBackIcon />}
         >
           Quay lại
@@ -413,12 +413,16 @@ export function AdminActivities({ categoryId, tagId }) {
                 <TextField
                   label="Tiêu đề"
                   value={form?.title || ''}
-                  onChange={event => patchForm({ title: event.target.value })}
+                  onChange={event => {
+                    const title = event.target.value
+                    patchForm({ title, slug: slugifyTitle(title) })
+                  }}
                 />
                 <TextField
                   label="Slug"
                   value={form?.slug || ''}
-                  onChange={event => patchForm({ slug: event.target.value })}
+                  helperText="Tự tạo từ tiêu đề: chữ thường, không dấu, gạch ngang."
+                  slotProps={{ input: { readOnly: true } }}
                 />
                 <TextField
                   label="Phụ đề"

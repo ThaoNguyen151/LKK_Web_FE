@@ -12,7 +12,7 @@ import wreathL from '@assets/images/icon/wreathL.png'
 import wreathR from '@assets/images/icon/wreathR.png'
 import { Header } from '@components/common'
 import { PageShell } from '@layouts'
-import { cn, ROUTES } from '@utils'
+import { cn, navigate, ROUTES } from '@utils'
 import {
   DEFAULT_AWARD_YEAR,
   YEARS,
@@ -246,10 +246,7 @@ export function AwardsResponsive({ route }) {
   useEffect(() => {
     const target = awardYearPath(activeYear)
     if (route === target) return
-    const nextHash = `#${target}`
-    if (window.location.hash !== nextHash) {
-      window.location.replace(nextHash)
-    }
+    if (window.location.pathname !== target) navigate(target, true)
   }, [route, activeYear])
 
   const goToIndex = useCallback(
@@ -259,10 +256,7 @@ export function AwardsResponsive({ route }) {
       const next = (index + slides.length) % slides.length
       setActiveIndex(next)
       const year = slides[next].year
-      const nextHash = `#${awardYearPath(year)}`
-      if (window.location.hash !== nextHash) {
-        window.location.hash = nextHash
-      }
+      navigate(awardYearPath(year))
     },
     [slides]
   )

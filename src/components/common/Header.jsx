@@ -9,7 +9,7 @@ import instagramWhiteIcon from '@assets/images/icon/instagram_white.png'
 import youtubeWhiteIcon from '@assets/images/icon/youtube_white.png'
 import socialSelfImage from '@assets/images/social/self.png'
 import socialFamilyImage from '@assets/images/social/family.png'
-import { cn, ROUTES } from '@utils'
+import { cn, readRoute, ROUTES } from '@utils'
 import { useEffect, useState } from 'react'
 
 const NAV_LINKS_LEFT = [
@@ -64,7 +64,7 @@ function NavLink({ label, href, route, className, onClick }) {
 
   return (
     <a
-      href={`#${href}`}
+      href={`${href}`}
       aria-current={active ? 'page' : undefined}
       onClick={onClick}
       className={cn(
@@ -371,7 +371,7 @@ function MobileHeader({
       >
         <div className="header-mobile-bar flex h-18 items-center justify-between gap-3">
           <a
-            href={`#${ROUTES.HOME}`}
+            href={`${ROUTES.HOME}`}
             aria-label="Về trang chủ"
             className="flex h-20 w-20 shrink-0 items-center justify-center"
           >
@@ -428,7 +428,7 @@ function MobileHeader({
                   return (
                     <li key={link.href}>
                       <a
-                        href={`#${link.href}`}
+                        href={`${link.href}`}
                         aria-current={active ? 'page' : undefined}
                         tabIndex={menuOpen ? 0 : -1}
                         onClick={onMenuClose}
@@ -520,7 +520,7 @@ function DesktopHeader({
                 />
               ))}
               <a
-                href={`#${ROUTES.HOME}`}
+                href={`${ROUTES.HOME}`}
                 className="mx-2 shrink-0"
                 aria-label="Về trang chủ"
               >
@@ -572,7 +572,7 @@ function DesktopHeader({
           />
 
           <a
-            href={`#${ROUTES.HOME}`}
+            href={`${ROUTES.HOME}`}
             className="shrink-0 lg:hidden"
             aria-label="Về trang chủ"
           >
@@ -588,7 +588,7 @@ function DesktopHeader({
               />
             ))}
             <a
-              href={`#${ROUTES.HOME}`}
+              href={`${ROUTES.HOME}`}
               className="mx-2 shrink-0"
               aria-label="Về trang chủ"
             >
@@ -679,20 +679,16 @@ export function Header({
   showDatePill = false,
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [route, setRoute] = useState(
-    () => window.location.hash.slice(1) || ROUTES.HOME
-  )
+  const [route, setRoute] = useState(readRoute)
   const isCanvas = layout === 'canvas'
   const showMobileOnly = layout === 'mobile'
   const showDesktopOnly = layout === 'canvas'
   const showBothViaCss = layout === 'responsive'
 
   useEffect(() => {
-    const onHashChange = () => {
-      setRoute(window.location.hash.slice(1) || ROUTES.HOME)
-    }
-    window.addEventListener('hashchange', onHashChange)
-    return () => window.removeEventListener('hashchange', onHashChange)
+    const onPop = () => setRoute(readRoute())
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
   }, [])
 
   useEffect(() => {

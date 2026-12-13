@@ -1,4 +1,4 @@
-export { Awards, parseAwardYearFromRoute } from './Awards'
+export { Awards } from './Awards'
 export { AwardDetailTemplate } from './AwardDetailTemplate'
 export { AwardsResponsive } from './AwardsResponsive'
 export { AwardYearSidebar } from './AwardYearSidebar'
@@ -7,4 +7,5 @@ export {
   YEARS,
   getAwardByYear,
   awardYearPath,
+  parseAwardYearFromRoute,
 } from './awardsData'

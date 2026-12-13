@@ -14,7 +14,7 @@ import {
   SearchIcon,
 } from '@components/icon'
 import { PageShell } from '@layouts'
-import { ROUTES, cn } from '@utils'
+import { cn, navigate, ROUTES } from '@utils'
 import {
   filterAndSortNews,
   newsPagePath,
@@ -271,9 +271,7 @@ export function NewsResponsive({ route = ROUTES.NEWS }) {
 
   useEffect(() => {
     const expected = newsPagePath(safePage)
-    if (route !== expected && window.location.hash !== `#${expected}`) {
-      window.location.replace(`#${expected}`)
-    }
+    if (route !== expected) navigate(expected, true)
   }, [route, safePage])
 
   useEffect(() => {
@@ -289,10 +287,7 @@ export function NewsResponsive({ route = ROUTES.NEWS }) {
   /** @param {number} next */
   const goToPage = next => {
     if (next === safePage) return
-    const path = newsPagePath(next)
-    if (window.location.hash !== `#${path}`) {
-      window.location.hash = path
-    }
+    navigate(newsPagePath(next))
   }
 
   /**

@@ -336,7 +336,7 @@ export function AwardDetailTemplate({ year, award }) {
             <div className="absolute inset-0 z-10 mt-3 flex flex-col justify-start px-10 py-2 sm:px-6 lg:px-7">
               <p className="mb-3 font-body text-[8px] leading-tight text-white/50 sm:text-[11px]">
                 <a
-                  href={`#${ROUTES.HOME}`}
+                  href={`${ROUTES.HOME}`}
                   className="font-semibold text-white hover:underline"
                 >
                   Home

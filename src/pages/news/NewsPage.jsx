@@ -5,7 +5,7 @@ import rectBottom from '@assets/Rectangle.png'
 import { Header, PageScrollAside, Pagination } from '@components/common'
 import { SearchButton, SortButton } from '@components/icon'
 import { PageShell } from '@layouts'
-import { ROUTES } from '@utils'
+import { navigate, ROUTES } from '@utils'
 import {
   NEWS_PAGE_SIZE,
   getNewsPage,
@@ -93,9 +93,7 @@ export function NewsDesktop({ route = ROUTES.NEWS }) {
 
   useEffect(() => {
     const expected = newsPagePath(safePage)
-    if (route !== expected && window.location.hash !== `#${expected}`) {
-      window.location.replace(`#${expected}`)
-    }
+    if (route !== expected) navigate(expected, true)
   }, [route, safePage])
 
   useEffect(() => {
@@ -138,10 +136,7 @@ export function NewsDesktop({ route = ROUTES.NEWS }) {
   /** @param {number} next */
   const goToPage = next => {
     if (next === safePage) return
-    const path = newsPagePath(next)
-    if (window.location.hash !== `#${path}`) {
-      window.location.hash = path
-    }
+    navigate(newsPagePath(next))
   }
 
   /** @param {string} next */
@@ -193,7 +188,7 @@ export function NewsDesktop({ route = ROUTES.NEWS }) {
             <div className="relative overflow-hidden rounded-[1.75rem] bg-brand-home1 px-5 pb-28 pt-5 shadow-md sm:rounded-[2rem] sm:px-8 sm:pb-36 sm:pt-6 lg:rounded-[2rem] lg:px-10 lg:pb-40 lg:pt-5">
               <p className="absolute left-8 top-5 font-body text-[8px] leading-tight text-white/50 sm:left-12 sm:top-6 sm:text-[11px] lg:left-25 lg:top-5">
                 <a
-                  href={`#${ROUTES.HOME}`}
+                  href={`${ROUTES.HOME}`}
                   className="text-white hover:underline"
                 >
                   Home

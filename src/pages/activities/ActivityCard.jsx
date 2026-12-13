@@ -41,7 +41,11 @@ function ActivitySubtitle({ subtitle }) {
  */
 export function ActivityCard({ item, className }) {
   const detail = normalizeActivityDetail(item)
-  const detailHref = `#${activityDetailPath(item.categoryId, item.id)}`
+  const detailHref = activityDetailPath(
+    item.categoryId,
+    item.tabId,
+    item.slug || item.id
+  )
   const hasVideoTab = (detail.detailTabs ?? ['info', 'images']).includes(
     'video'
   )

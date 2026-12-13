@@ -12,7 +12,7 @@ import {
   Toolbar,
   Typography,
 } from '@mui/material'
-import { ROUTES } from '@utils'
+import { navigate, ROUTES } from '@utils'
 import {
   getAdminSession,
   isAdminRole,
@@ -83,7 +83,7 @@ export function AdminLayout({
       /* Phiên hết hạn vẫn xóa token local. */
     }
     logoutAdmin()
-    window.location.hash = `${ROUTES.ADMIN}/login`
+    navigate(`${ROUTES.ADMIN}/login`, true)
   }
 
   return (
@@ -103,7 +103,7 @@ export function AdminLayout({
             <Typography variant="body2" sx={{ mr: 2 }}>
               {session?.user?.displayName || session?.user?.username}
             </Typography>
-            <Button href={`#${ROUTES.HOME}`} color="inherit">
+            <Button href={`${ROUTES.HOME}`} color="inherit">
               Xem site
             </Button>
             <Button color="primary" onClick={handleLogout}>
@@ -134,7 +134,7 @@ export function AdminLayout({
                     active === item.id &&
                     !(item.id === 'activities' && activityCategoryId)
                   }
-                  href={`#${item.href}`}
+                  href={`${item.href}`}
                   component="a"
                 >
                   <ListItemText primary={item.label} />
@@ -146,7 +146,7 @@ export function AdminLayout({
                           selected={
                             activityCategoryId === group.id && !activityTagId
                           }
-                          href={`#${ROUTES.ADMIN}/activities/${group.id}`}
+                          href={`${ROUTES.ADMIN}/activities/${group.id}`}
                           component="a"
                           sx={{ pl: 4, py: 0.75 }}
                         >
@@ -160,7 +160,7 @@ export function AdminLayout({
                               <ListItemButton
                                 key={tag.id}
                                 selected={activityTagId === tag.id}
-                                href={`#${ROUTES.ADMIN}/activities/${group.id}/${tag.id}`}
+                                href={`${ROUTES.ADMIN}/activities/${group.id}/${tag.id}`}
                                 component="a"
                                 sx={{ pl: 6, py: 0.5 }}
                               >

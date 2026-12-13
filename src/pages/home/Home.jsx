@@ -366,7 +366,7 @@ function HomeDesktop() {
 
                   <div className="grid grid-cols-3 gap-10">
                     <a
-                      href={`#${activityCategoryPath('san-khau')}`}
+                      href={`${activityCategoryPath('san-khau')}`}
                       className="rounded-2xl border-2 border-white bg-white/20 p-6 backdrop-blur-sm transition-colors hover:border-brand-home1 hover:border-1 hover:shadow-[0_0_10px_5px_rgba(90,59,196,0.1),0_12px_48px_rgba(90,59,196,0.45)]"
                     >
                       <div className="mb-2 text-center font-body text-5xl">
@@ -378,7 +378,7 @@ function HomeDesktop() {
                       </div>
                     </a>
                     <a
-                      href={`#${activityCategoryPath('phim-anh', 'truyen-hinh')}`}
+                      href={`${activityCategoryPath('phim-anh', 'truyen-hinh')}`}
                       className="rounded-2xl border-2 border-white bg-white/20 p-6 backdrop-blur-sm transition-colors hover:border-1 hover:border-brand-home1 hover:shadow-[0_0_10px_5px_rgba(90,59,196,0.1),0_12px_48px_rgba(90,59,196,0.45)]"
                     >
                       <div className="mb-2 text-center font-body text-5xl">
@@ -390,7 +390,7 @@ function HomeDesktop() {
                       </div>
                     </a>
                     <a
-                      href={`#${activityCategoryPath('phim-anh', 'dien-anh')}`}
+                      href={`${activityCategoryPath('phim-anh', 'dien-anh')}`}
                       className="rounded-2xl border-2 border-white bg-white/20 p-6 backdrop-blur-sm transition-colors hover:border-1 hover:border-brand-home1 hover:shadow-[0_0_10px_5px_rgba(90,59,196,0.1),0_12px_48px_rgba(90,59,196,0.45)]"
                     >
                       <div className="mb-2 text-center font-body text-5xl">
@@ -458,7 +458,7 @@ function HomeDesktop() {
                       className="h-full"
                       title={['LIÊN HOAN', 'SÂN KHẤU']}
                       years={[
-                        { label: '2024', href: `#${awardYearPath('2024')}` },
+                        { label: '2024', href: `${awardYearPath('2024')}` },
                       ]}
                       count="1"
                       cupSrc={imageCupSK}
@@ -482,7 +482,7 @@ function HomeDesktop() {
                       className="h-full"
                       title={['LIÊN HOAN PHIM', 'VIỆT NAM']}
                       years={[
-                        { label: '2011', href: `#${awardYearPath('2011')}` },
+                        { label: '2011', href: `${awardYearPath('2011')}` },
                       ]}
                       count="1"
                       cupSrc={imageCupLHP}
