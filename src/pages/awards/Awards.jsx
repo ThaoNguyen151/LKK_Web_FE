@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Header } from '@components/common'
 import { useBreakpoint } from '@hooks'
 import { PageShell } from '@layouts'
-import { ROUTES } from '@utils'
+import { navigate } from '@utils'
 import { AwardDetailTemplate } from './AwardDetailTemplate'
 import { AwardsResponsive } from './AwardsResponsive'
 import {
@@ -10,25 +10,11 @@ import {
   YEARS,
   getAwardByYear,
   awardYearPath,
+  parseAwardYearFromRoute,
 } from './awardsData'
 
 const AUTO_YEAR_MS = 4_000
 const WHEEL_COOLDOWN_MS = 400
-
-/**
- * Parse year from hash path like `/awards/2024` or `/awards`.
- * @param {string} route
- * @returns {string | null}
- */
-export function parseAwardYearFromRoute(route) {
-  if (!route.startsWith(ROUTES.AWARDS)) return null
-
-  const rest = route.slice(ROUTES.AWARDS.length).replace(/^\//, '')
-  if (!rest) return null
-
-  const year = rest.split('/')[0]
-  return /^\d{4}$/.test(year) ? year : null
-}
 
 /**
  * @param {string} year
@@ -45,10 +31,7 @@ function adjacentAwardYear(year, step) {
  * @param {string} year
  */
 function navigateToAwardYear(year) {
-  const nextHash = `#${awardYearPath(year)}`
-  if (window.location.hash !== nextHash) {
-    window.location.hash = nextHash
-  }
+  navigate(awardYearPath(year))
 }
 
 /**
@@ -82,10 +65,7 @@ function AwardsDesktop({ route }) {
     const target = awardYearPath(year)
     if (route === target) return
 
-    const nextHash = `#${target}`
-    if (window.location.hash !== nextHash) {
-      window.location.replace(nextHash)
-    }
+    if (window.location.pathname !== target) navigate(target, true)
   }, [route, year])
 
   useEffect(() => {

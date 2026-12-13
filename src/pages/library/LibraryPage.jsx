@@ -130,7 +130,7 @@ export function LibraryDesktop() {
           <div className="mb-8 sm:mb-10 sm:ml-30">
             <p className="mb-2 font-body text-[8px] leading-tight text-brand-home1/70 sm:text-[11px]">
               <a
-                href={`#${ROUTES.HOME}`}
+                href={`${ROUTES.HOME}`}
                 className="font-semibold text-brand-home1 hover:underline"
               >
                 Home

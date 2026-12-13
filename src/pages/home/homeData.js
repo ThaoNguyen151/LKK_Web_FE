@@ -142,5 +142,5 @@ export const FANPAGE_DATA = [
  * @param {string} year
  */
 export function awardYearHref(year) {
-  return `#${awardYearPath(year)}`
+  return `${awardYearPath(year)}`
 }

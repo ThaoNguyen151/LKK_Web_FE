@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Header } from '@components/common'
 import { SearchButton, SortButton } from '@components/icon'
 import { PageShell } from '@layouts'
-import { ROUTES, cn } from '@utils'
+import { cn, navigate, ROUTES } from '@utils'
 import {
   ACTIVITY_CATEGORIES,
   activityCategoryPath,
@@ -46,7 +46,7 @@ function ActivitySidebar({ activeId, orientation = 'vertical' }) {
           return (
             <a
               key={cat.id}
-              href={`#${activityCategoryPath(cat.id)}`}
+              href={`${activityCategoryPath(cat.id)}`}
               aria-current={active ? 'page' : undefined}
               className={cn(
                 'relative flex shrink-0 items-center gap-2 rounded-full px-3 py-2 font-body text-[10px] font-semibold uppercase tracking-wide transition-colors sm:text-xs',
@@ -76,7 +76,7 @@ function ActivitySidebar({ activeId, orientation = 'vertical' }) {
         return (
           <a
             key={cat.id}
-            href={`#${activityCategoryPath(cat.id)}`}
+            href={`${activityCategoryPath(cat.id)}`}
             aria-current={active ? 'page' : undefined}
             className="group relative flex min-h-0 flex-1 flex-col items-center justify-center px-1 pt-7 pb-1 text-center"
           >
@@ -160,10 +160,7 @@ function ActivitiesList({ route, categoryId, tabId }) {
       route === activityCategoryPath(categoryId) ||
       route === `${activityCategoryPath(categoryId)}/`
     ) {
-      const nextHash = `#${withTab}`
-      if (window.location.hash !== nextHash) {
-        window.location.replace(nextHash)
-      }
+      if (window.location.pathname !== withTab) navigate(withTab, true)
     }
   }, [route, categoryId, category.tabs])
 
@@ -264,7 +261,7 @@ function ActivitiesList({ route, categoryId, tabId }) {
 
             <p className="mb-3 mt-5 shrink-0 font-body text-[10px] leading-tight text-brand-home1/70 sm:text-[11px]">
               <a
-                href={`#${ROUTES.HOME}`}
+                href={`${ROUTES.HOME}`}
                 className="font-semibold text-brand-home1 hover:underline"
               >
                 Home
@@ -298,7 +295,7 @@ function ActivitiesList({ route, categoryId, tabId }) {
                     return (
                       <a
                         key={tab.id}
-                        href={`#${activityTabPath(categoryId, tab.id)}`}
+                        href={`${activityTabPath(categoryId, tab.id)}`}
                         className={cn(
                           'relative inline-flex items-center justify-center font-body text-xs font-semibold tracking-wide transition-colors sm:text-xs',
                           active

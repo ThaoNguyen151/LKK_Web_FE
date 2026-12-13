@@ -928,7 +928,7 @@ export function ActivityDetailResponsive({ itemId, categoryId }) {
               : 'Không tìm thấy nội dung.'}
           </p>
           <a
-            href={`#${activityCategoryPath(categoryId)}`}
+            href={`${activityCategoryPath(categoryId)}`}
             className="mt-4 font-body text-sm font-semibold text-brand-home1"
           >
             Quay lại danh sách

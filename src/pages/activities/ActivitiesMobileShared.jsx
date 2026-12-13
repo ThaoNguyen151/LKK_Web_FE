@@ -132,7 +132,7 @@ export function ActivityCategoryBarMobile({ activeId }) {
             return (
               <a
                 key={cat.id}
-                href={`#${activityCategoryPath(cat.id)}`}
+                href={`${activityCategoryPath(cat.id)}`}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'relative flex min-w-0 flex-1 flex-col items-center justify-end gap-1.5 px-0.5 pb-2.5 pt-2.5 text-center transition-colors',

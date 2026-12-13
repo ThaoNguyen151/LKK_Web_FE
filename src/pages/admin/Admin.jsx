@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { ThemeProvider } from '@mui/material/styles'
 import CssBaseline from '@mui/material/CssBaseline'
-import { ROUTES } from '@utils'
+import { navigate, ROUTES } from '@utils'
 import { isAdminLoggedIn, isAdminRole } from '@services/admin/authStore'
 import { adminTheme } from './theme'
 import { AdminLogin } from './AdminLogin'
@@ -43,11 +43,11 @@ export function Admin({ route }) {
 
   useEffect(() => {
     if (!authed && section !== 'login') {
-      window.location.hash = `${ROUTES.ADMIN}/login`
+      navigate(`${ROUTES.ADMIN}/login`, true)
       return
     }
     if (section === 'staff' && !isAdminRole()) {
-      window.location.hash = `${ROUTES.ADMIN}/profile`
+      navigate(`${ROUTES.ADMIN}/profile`, true)
     }
   }, [authed, section])
 
@@ -57,7 +57,7 @@ export function Admin({ route }) {
         <CssBaseline />
         <AdminLogin
           onSuccess={() => {
-            window.location.hash = `${ROUTES.ADMIN}/profile`
+            navigate(`${ROUTES.ADMIN}/profile`, true)
           }}
         />
       </ThemeProvider>

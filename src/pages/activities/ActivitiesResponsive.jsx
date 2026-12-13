@@ -13,7 +13,7 @@ import {
   SearchIcon,
 } from '@components/icon'
 import { PageShell } from '@layouts'
-import { ROUTES, cn } from '@utils'
+import { cn, navigate, ROUTES } from '@utils'
 import {
   activityCategoryPath,
   activityDetailPath,
@@ -185,7 +185,11 @@ function ActivityCardMobile({ item }) {
   return (
     <div data-activities-reveal className="activities-reveal-slot">
       <a
-        href={`#${activityDetailPath(item.categoryId, item.id)}`}
+        href={activityDetailPath(
+          item.categoryId,
+          item.tabId,
+          item.slug || item.id
+        )}
         className="activities-mobile-reveal home-mobile-glass-card flex overflow-hidden border-[1.5px] border-white/80 bg-white/35 backdrop-blur-sm active:opacity-90"
       >
         <div className="aspect-[3/4] w-[4.75rem] shrink-0 overflow-hidden bg-[#cbb8e8] sm:w-[5.5rem]">
@@ -286,7 +290,7 @@ function ActivityCategoryTabsBar({ categoryId, activeTabId, tabs }) {
                 return (
                   <a
                     key={tab.id}
-                    href={`#${activityTabPath(categoryId, tab.id)}`}
+                    href={`${activityTabPath(categoryId, tab.id)}`}
                     className={cn(
                       'relative shrink-0 whitespace-nowrap pb-1 font-body text-[13px] font-semibold tracking-wide transition-colors',
                       active
@@ -371,10 +375,7 @@ function ActivitiesListMobile({ route, categoryId, tabId }) {
       route === activityCategoryPath(categoryId) ||
       route === `${activityCategoryPath(categoryId)}/`
     ) {
-      const nextHash = `#${withTab}`
-      if (window.location.hash !== nextHash) {
-        window.location.replace(nextHash)
-      }
+      if (window.location.pathname !== withTab) navigate(withTab, true)
     }
   }, [route, categoryId, category.tabs])
 

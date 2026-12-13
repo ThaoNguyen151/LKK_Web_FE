@@ -38,14 +38,14 @@ function DetailHeader({ item, category, activeTab, onTabChange }) {
     >
       <p className="mb-3 mt-5 min-w-0 font-body text-[10px] leading-snug text-brand-home1/70 [overflow-wrap:anywhere] sm:text-[11px]">
         <a
-          href={`#${ROUTES.HOME}`}
+          href={`${ROUTES.HOME}`}
           className="font-semibold text-brand-home1 hover:underline"
         >
           Home
         </a>
         <span className="mx-1.5 text-brand-textheader/50">/</span>
         <a
-          href={`#${activityCategoryPath(category.id, item.tabId)}`}
+          href={`${activityCategoryPath(category.id, item.tabId)}`}
           className="font-semibold text-brand-home1 hover:underline"
         >
           {category.breadcrumb}
@@ -54,23 +54,23 @@ function DetailHeader({ item, category, activeTab, onTabChange }) {
         <span className="text-brand-textheader/50">{item.title}</span>
       </p>
 
-      <div className="mb-0 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+      <div className="mb-0 flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-5">
         <h1
-          className="min-w-0 flex-1 whitespace-normal font-display text-3xl italic leading-tight tracking-wide text-brand-home1 [overflow-wrap:anywhere] sm:text-4xl lg:text-5xl lg:leading-[1.15]"
+          className="w-max min-w-0 max-w-full whitespace-normal font-display text-3xl italic leading-tight tracking-wide text-brand-home1 [overflow-wrap:anywhere] sm:max-w-[calc(100%-22rem)] sm:text-4xl lg:text-5xl lg:leading-[1.15]"
           style={{ WebkitTextStroke: '0.2px #5a3bc4' }}
         >
           {item.title.toUpperCase()}
         </h1>
 
         <div
-          className="ml-4 mr-3 hidden h-12 w-px shrink-0 self-center sm:block"
+          className="hidden h-12 w-px shrink-0 self-center sm:block"
           style={{
             background:
               'linear-gradient(to bottom, transparent, rgb(90, 59, 196), transparent)',
           }}
         />
 
-        <div className="shrink-0 pb-1 sm:pb-3">
+        <div className="shrink-0 pb-1 sm:mr-8 sm:pb-3">
           <div className="flex flex-nowrap items-center gap-x-8 sm:gap-x-10">
             {tabs.map(tab => {
               const active = tab === activeTab
@@ -152,7 +152,7 @@ export function ActivityDetail({ itemId, categoryId, sidebar }) {
               : 'Không tìm thấy nội dung.'}
           </p>
           <a
-            href={`#${activityCategoryPath(categoryId)}`}
+            href={`${activityCategoryPath(categoryId)}`}
             className="mt-4 font-body text-sm font-semibold text-brand-home1 hover:underline"
           >
             Quay lại danh sách

@@ -41,7 +41,7 @@ export function ContactDesktop() {
               <div className="flex flex-col gap-2 sm:gap-3.5">
                 <p className="font-body text-[10px] leading-tight text-white/50 sm:text-[11px]">
                   <a
-                    href={`#${ROUTES.HOME}`}
+                    href={`${ROUTES.HOME}`}
                     className="text-white hover:underline"
                   >
                     Home

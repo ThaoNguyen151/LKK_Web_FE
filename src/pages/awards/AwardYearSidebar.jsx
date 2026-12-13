@@ -34,7 +34,7 @@ export function AwardYearSidebar({
         return (
           <a
             key={year}
-            href={`#${awardYearPath(year)}`}
+            href={`${awardYearPath(year)}`}
             aria-current={isActive ? 'page' : undefined}
             className={cn(
               'shrink-0 rounded-full border-2 px-4 py-1.5 text-center transition-all duration-200',
