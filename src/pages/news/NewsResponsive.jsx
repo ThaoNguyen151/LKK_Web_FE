@@ -16,10 +16,10 @@ import {
 import { PageShell } from '@layouts'
 import { ROUTES, cn } from '@utils'
 import {
-  NEWS_ITEMS,
   filterAndSortNews,
   newsPagePath,
   parseNewsPage,
+  usePublishedNews,
 } from './newsData'
 import { NewsRevealSlot, useNewsMobileReveal } from './useNewsMobileReveal'
 
@@ -244,9 +244,10 @@ export function NewsResponsive({ route = ROUTES.NEWS }) {
   const [sortOpen, setSortOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
 
+  const published = usePublishedNews()
   const filtered = useMemo(
-    () => filterAndSortNews(NEWS_ITEMS, appliedQuery, sort),
-    [appliedQuery, sort]
+    () => filterAndSortNews(published, appliedQuery, sort),
+    [published, appliedQuery, sort]
   )
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / MOBILE_PAGE_SIZE))

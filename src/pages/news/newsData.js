@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react'
+import { fetchPublishedNews } from '@services/public/content'
+
 /**
  * @typedef {object} NewsItem
  * @property {string} id
@@ -10,6 +13,27 @@
 
 /** Số tin mỗi trang trên grid */
 export const NEWS_PAGE_SIZE = 20
+
+/** Tin đã xuất bản trên database. */
+export function usePublishedNews() {
+  const [items, setItems] = useState(/** @type {NewsItem[]} */ ([]))
+
+  useEffect(() => {
+    let cancelled = false
+    fetchPublishedNews()
+      .then(list => {
+        if (!cancelled) setItems(list)
+      })
+      .catch(() => {
+        if (!cancelled) setItems([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  return items
+}
 
 /**
  * @param {number} [page]
@@ -193,15 +217,15 @@ export function filterAndSortNews(items, query, sort) {
 /**
  * @param {number} page 1-based
  * @param {number} [pageSize]
- * @param {{ query?: string, sort?: 'desc' | 'asc' | 'az' | 'za' }} [opts]
+ * @param {{ query?: string, sort?: 'desc' | 'asc' | 'az' | 'za', items?: NewsItem[] }} [opts]
  * @returns {{ items: NewsItem[], totalPages: number, page: number }}
  */
 export function getNewsPage(
   page = 1,
   pageSize = NEWS_PAGE_SIZE,
-  { query = '', sort = 'desc' } = {}
+  { query = '', sort = 'desc', items = NEWS_ITEMS } = {}
 ) {
-  const list = filterAndSortNews(NEWS_ITEMS, query, sort)
+  const list = filterAndSortNews(items, query, sort)
   const totalPages = Math.max(1, Math.ceil(list.length / pageSize))
   const safePage = Math.min(Math.max(1, page), totalPages)
   const start = (safePage - 1) * pageSize

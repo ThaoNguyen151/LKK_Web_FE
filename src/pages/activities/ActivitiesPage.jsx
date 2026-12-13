@@ -11,6 +11,7 @@ import {
   getCategoryById,
   parseActivityRoute,
 } from './activityData'
+import { useActivityCatalog } from './catalogContext'
 import { ActivityCard } from './ActivityCard'
 import { ActivityDetail } from './ActivityDetail'
 import { ActivitiesBackdrop, GridEdgeBlur } from './ActivitiesBackdrop'
@@ -25,6 +26,8 @@ const SCROLL_BOTTOM_OFFSET = 48
  * @param {'vertical' | 'horizontal'} [props.orientation]
  */
 function ActivitySidebar({ activeId, orientation = 'vertical' }) {
+  const { categories } = useActivityCatalog()
+  const nav = categories.length ? categories : ACTIVITY_CATEGORIES
   const isHorizontal = orientation === 'horizontal'
 
   return (
@@ -36,7 +39,7 @@ function ActivitySidebar({ activeId, orientation = 'vertical' }) {
           : 'flex h-full w-[7.5rem] shrink-0 flex-col items-stretch justify-between gap-0 rounded-l-[2.5rem] bg-brand-home1 px-2.5 py-6 shadow-lg sm:w-40 sm:px-3 lg:w-44 xl:w-46'
       )}
     >
-      {ACTIVITY_CATEGORIES.map(cat => {
+      {nav.map(cat => {
         const active = cat.id === activeId
 
         if (isHorizontal) {
@@ -127,7 +130,8 @@ function ActivitySidebar({ activeId, orientation = 'vertical' }) {
  * @param {string} props.tabId
  */
 function ActivitiesList({ route, categoryId, tabId }) {
-  const category = getCategoryById(categoryId)
+  const { categories, items, ready } = useActivityCatalog()
+  const category = getCategoryById(categoryId, categories)
   const activeTabId = category.tabs.some(tab => tab.id === tabId)
     ? tabId
     : (category.tabs[0]?.id ?? '')
@@ -225,6 +229,7 @@ function ActivitiesList({ route, categoryId, tabId }) {
     tabId: activeTabId,
     query,
     sort,
+    items: ready ? items : [],
   })
 
   const scrollToTop = () => {
@@ -369,7 +374,8 @@ function ActivitiesList({ route, categoryId, tabId }) {
  * @param {string} props.route Current hash path without `#`
  */
 export function ActivitiesDesktop({ route }) {
-  const { categoryId, tabId, itemId } = parseActivityRoute(route)
+  const { categories } = useActivityCatalog()
+  const { categoryId, tabId, itemId } = parseActivityRoute(route, categories)
 
   if (itemId) {
     return (

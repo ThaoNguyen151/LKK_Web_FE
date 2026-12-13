@@ -1,243 +1,257 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
-  createAdminLibraryImage,
-  deleteAdminLibraryImage,
-  updateAdminLibraryImage,
-} from '@services/admin'
-import { useAdminStore } from '@hooks/useAdminStore'
-import { AdminButton, AdminField, AdminModal, adminInputClass } from './AdminUi'
+  Alert,
+  Button,
+  Card,
+  CardActions,
+  CardMedia,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Stack,
+  Switch,
+  TextField,
+  Typography,
+} from '@mui/material'
+import { api } from '@services/admin/api'
+import { useNotify } from './notify'
 
 /**
- * @param {object | null} item
+ * @typedef {{
+ *   id: string,
+ *   src: string,
+ *   alt: string,
+ *   isPublished: boolean,
+ *   sortOrder: number,
+ * }} LibraryItem
+ * @typedef {{
+ *   id: string,
+ *   src: string,
+ *   alt: string,
+ *   isPublished: boolean,
+ *   sortOrder: number | string,
+ *   file: File | null,
+ * }} LibraryEdit
  */
-function emptyForm(item) {
-  return {
-    src: item?.src || '',
-    alt: item?.alt || 'Lê Khánh',
-    isPublished: item?.isPublished !== false,
-  }
-}
 
-/**
- * @param {object} props
- * @param {boolean} props.open
- * @param {object | null} props.item
- * @param {boolean} props.isNew
- * @param {() => void} props.onClose
- * @param {(payload: object) => void} props.onSubmit
- */
-function LibraryFormModal({ open, item, isNew, onClose, onSubmit }) {
-  const formKey = `${open}-${item?.id ?? 'new'}`
-  const [prevKey, setPrevKey] = useState(formKey)
-  const [form, setForm] = useState(() => emptyForm(item))
-  const [error, setError] = useState('')
-
-  if (prevKey !== formKey) {
-    setPrevKey(formKey)
-    setForm(emptyForm(item))
-    setError('')
-  }
-
-  function handleSave() {
-    if (!form.src.trim()) {
-      setError('Nhập URL ảnh.')
-      return
-    }
-    onSubmit({
-      src: form.src.trim(),
-      alt: form.alt.trim() || 'Lê Khánh',
-      isPublished: form.isPublished,
-    })
-  }
-
-  return (
-    <AdminModal
-      open={open}
-      onClose={onClose}
-      title={isNew ? 'Thêm ảnh thư viện' : 'Sửa ảnh thư viện'}
-      footer={
-        <>
-          <AdminButton variant="secondary" onClick={onClose}>
-            Huỷ
-          </AdminButton>
-          <AdminButton onClick={handleSave}>Lưu</AdminButton>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <AdminField label="URL ảnh">
-          <input
-            className={adminInputClass()}
-            value={form.src}
-            onChange={e => setForm(f => ({ ...f, src: e.target.value }))}
-            placeholder="https://… hoặc path local"
-          />
-        </AdminField>
-        <AdminField label="Alt">
-          <input
-            className={adminInputClass()}
-            value={form.alt}
-            onChange={e => setForm(f => ({ ...f, alt: e.target.value }))}
-          />
-        </AdminField>
-        {form.src ? (
-          <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-brand-home1/10">
-            <img
-              src={form.src}
-              alt={form.alt}
-              className="mx-auto max-h-48 object-contain"
-            />
-          </div>
-        ) : null}
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={form.isPublished}
-            onChange={e =>
-              setForm(f => ({ ...f, isPublished: e.target.checked }))
-            }
-          />
-          <span className="font-body text-sm font-semibold">Đã publish</span>
-        </label>
-        {error ? (
-          <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    </AdminModal>
-  )
+/** @param {unknown} err */
+function errorMessage(err) {
+  return err instanceof Error ? err.message : 'Có lỗi xảy ra.'
 }
 
 export function AdminLibrary() {
-  const items = /** @type {any[]} */ (useAdminStore('library'))
-  const [query, setQuery] = useState('')
-  const [editing, setEditing] = useState(/** @type {any | null} */ (null))
-  const [isNew, setIsNew] = useState(false)
+  const notify = useNotify()
+  const [items, setItems] = useState(/** @type {LibraryItem[]} */ ([]))
+  const [error, setError] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [edit, setEdit] = useState(/** @type {LibraryEdit | null} */ (null))
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return items
-    return items.filter(
-      item =>
-        item.id?.toLowerCase().includes(q) ||
-        item.alt?.toLowerCase().includes(q) ||
-        item.src?.toLowerCase().includes(q)
-    )
-  }, [items, query])
-
-  function openCreate() {
-    setIsNew(true)
-    setEditing({})
+  /** @param {Partial<LibraryEdit>} patch */
+  function patchEdit(patch) {
+    setEdit(current => (current ? { ...current, ...patch } : current))
   }
 
-  /**
-   * @param {object} item
-   */
-  function openEdit(item) {
-    setIsNew(false)
-    setEditing(item)
-  }
-
-  /**
-   * @param {object} payload
-   */
-  function handleSubmit(payload) {
+  async function load() {
     try {
-      if (isNew) createAdminLibraryImage(payload)
-      else if (editing?.id) updateAdminLibraryImage(editing.id, payload)
-      setEditing(null)
+      setItems(await api('/api/v1/library/manage'))
+      setError('')
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'Lỗi lưu ảnh')
+      setError(errorMessage(err))
     }
   }
 
-  /**
-   * @param {object} item
-   */
-  function handleDelete(item) {
-    if (!window.confirm(`Xoá ảnh “${item.alt || item.id}”?`)) return
-    deleteAdminLibraryImage(item.id)
+  useEffect(() => {
+    let cancelled = false
+    api('/api/v1/library/manage')
+      .then(data => {
+        if (cancelled) return
+        setItems(data)
+        setError('')
+      })
+      .catch(err => {
+        if (!cancelled) setError(errorMessage(err))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  /** @param {import('react').FormEvent} event */
+  async function create(event) {
+    event.preventDefault()
+    const data = new FormData(
+      /** @type {HTMLFormElement} */ (event.currentTarget)
+    )
+    try {
+      await api('/api/v1/library', { method: 'POST', form: data })
+      setCreating(false)
+      notify('Đã thêm ảnh.')
+      await load()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  async function saveEdit() {
+    if (!edit) return
+    try {
+      await api(`/api/v1/library/${edit.id}`, {
+        method: 'PATCH',
+        body: {
+          alt: edit.alt,
+          isPublished: edit.isPublished,
+          sortOrder: Number(edit.sortOrder) || 0,
+        },
+      })
+      if (edit.file) {
+        const form = new FormData()
+        form.append('file', edit.file)
+        await api(`/api/v1/library/${edit.id}/file`, {
+          method: 'PUT',
+          form,
+        })
+      }
+      setEdit(null)
+      notify('Đã cập nhật ảnh.')
+      await load()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  /** @param {LibraryItem} item */
+  async function remove(item) {
+    if (!window.confirm('Xóa ảnh này?')) return
+    try {
+      await api(`/api/v1/library/${item.id}`, { method: 'DELETE' })
+      notify('Đã xóa ảnh.')
+      await load()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
   }
 
   return (
-    <section>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-display text-3xl italic text-brand-home1">
-            Thư viện
-          </h2>
-          <p className="mt-1 font-body text-sm text-brand-textheader/55">
-            Thêm / sửa / xoá ảnh — {items.length} mục
-          </p>
-        </div>
-        <AdminButton onClick={openCreate}>+ Thêm ảnh</AdminButton>
-      </div>
-
-      <input
-        className={adminInputClass('mb-4 max-w-xs')}
-        placeholder="Tìm ID / alt / URL…"
-        value={query}
-        onChange={e => setQuery(e.target.value)}
-      />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-        {filtered.map(item => (
-          <article
-            key={item.id}
-            className="overflow-hidden rounded-2xl border border-brand-home1/10 bg-white shadow-sm"
-          >
-            <div className="aspect-[3/4] bg-brand-soft">
-              {item.src ? (
-                <img
-                  src={item.src}
-                  alt={item.alt || 'Lê Khánh'}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-xs text-brand-textheader/40">
-                  No image
-                </div>
-              )}
-            </div>
-            <div className="space-y-2 p-2.5">
-              <p className="truncate font-body text-[11px] text-brand-textheader/50">
-                {item.id}
-              </p>
-              <div className="flex gap-1.5">
-                <AdminButton
-                  variant="secondary"
-                  className="flex-1 px-2 py-1.5 text-xs"
-                  onClick={() => openEdit(item)}
-                >
-                  Sửa
-                </AdminButton>
-                <AdminButton
-                  variant="danger"
-                  className="flex-1 px-2 py-1.5 text-xs"
-                  onClick={() => handleDelete(item)}
-                >
-                  Xoá
-                </AdminButton>
-              </div>
-            </div>
-          </article>
+    <Stack spacing={2}>
+      <Stack direction="row" sx={{ alignItems: 'center' }}>
+        <Typography variant="h5" sx={{ flexGrow: 1 }}>
+          Thư viện
+        </Typography>
+        <Button variant="contained" onClick={() => setCreating(true)}>
+          Thêm ảnh
+        </Button>
+      </Stack>
+      {error ? <Alert severity="error">{error}</Alert> : null}
+      <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
+        {items.map(item => (
+          <Card key={item.id} sx={{ width: 220 }}>
+            <CardMedia
+              component="img"
+              height="140"
+              image={item.src}
+              alt={item.alt}
+            />
+            <CardActions>
+              <Typography variant="caption" sx={{ flexGrow: 1 }}>
+                {item.isPublished ? 'Đã đăng' : 'Nháp'}
+              </Typography>
+              <Button
+                size="small"
+                onClick={() => setEdit({ ...item, file: null })}
+              >
+                Sửa
+              </Button>
+              <Button size="small" color="error" onClick={() => remove(item)}>
+                Xóa
+              </Button>
+            </CardActions>
+          </Card>
         ))}
-      </div>
+      </Stack>
 
-      {filtered.length === 0 ? (
-        <p className="mt-8 text-center font-body text-sm text-brand-textheader/45">
-          Không có ảnh nào.
-        </p>
-      ) : null}
+      <Dialog open={creating} onClose={() => setCreating(false)}>
+        <DialogTitle>Thêm ảnh</DialogTitle>
+        <Stack component="form" onSubmit={create}>
+          <DialogContent>
+            <Stack spacing={2}>
+              <Button variant="outlined" component="label">
+                Chọn file
+                <input
+                  hidden
+                  name="file"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  required
+                />
+              </Button>
+              <TextField name="alt" label="Mô tả ảnh" />
+              <TextField
+                name="takenAt"
+                label="Ngày chụp"
+                type="date"
+                required
+                slotProps={{ inputLabel: { shrink: true } }}
+              />
+              <Stack direction="row" sx={{ alignItems: 'center' }}>
+                <Typography>Xuất bản</Typography>
+                <Switch name="isPublished" value="true" />
+              </Stack>
+            </Stack>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setCreating(false)}>Hủy</Button>
+            <Button type="submit" variant="contained">
+              Tải lên
+            </Button>
+          </DialogActions>
+        </Stack>
+      </Dialog>
 
-      <LibraryFormModal
-        open={editing !== null}
-        item={editing}
-        isNew={isNew}
-        onClose={() => setEditing(null)}
-        onSubmit={handleSubmit}
-      />
-    </section>
+      <Dialog open={Boolean(edit)} onClose={() => setEdit(null)}>
+        <DialogTitle>Sửa ảnh</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField
+              label="Mô tả"
+              value={edit?.alt || ''}
+              onChange={event => patchEdit({ alt: event.target.value })}
+            />
+            <TextField
+              label="Thứ tự"
+              type="number"
+              value={edit?.sortOrder ?? 0}
+              onChange={event => patchEdit({ sortOrder: event.target.value })}
+            />
+            <Stack direction="row" sx={{ alignItems: 'center' }}>
+              <Typography>Xuất bản</Typography>
+              <Switch
+                checked={Boolean(edit?.isPublished)}
+                onChange={event =>
+                  patchEdit({ isPublished: event.target.checked })
+                }
+              />
+            </Stack>
+            <Button variant="outlined" component="label">
+              Đổi file
+              <input
+                hidden
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={event =>
+                  patchEdit({ file: event.target.files?.[0] || null })
+                }
+              />
+            </Button>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEdit(null)}>Hủy</Button>
+          <Button variant="contained" onClick={saveEdit}>
+            Lưu
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Stack>
   )
 }

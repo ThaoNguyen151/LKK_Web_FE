@@ -1,60 +1,90 @@
 import { useEffect } from 'react'
+import { ThemeProvider } from '@mui/material/styles'
+import CssBaseline from '@mui/material/CssBaseline'
 import { ROUTES } from '@utils'
-import { isAdminLoggedIn } from '@services/admin'
+import { isAdminLoggedIn, isAdminRole } from '@services/admin/authStore'
+import { adminTheme } from './theme'
 import { AdminLogin } from './AdminLogin'
 import { AdminLayout } from './AdminLayout'
-import { AdminActivities } from './AdminActivities'
-import { AdminLibrary } from './AdminLibrary'
+import { AdminProfile } from './AdminProfile'
 import { AdminNews } from './AdminNews'
+import { AdminLibrary } from './AdminLibrary'
+import { AdminActivities } from './AdminActivities'
+import { AdminStaff } from './AdminStaff'
+
+const SECTIONS = ['profile', 'news', 'library', 'activities', 'staff', 'login']
 
 /**
- * @param {string} route Hash path without `#`
- * @returns {'activities' | 'library' | 'news' | 'login'}
+ * @param {string} route
  */
-function parseAdminSection(route) {
-  if (!route.startsWith(ROUTES.ADMIN)) return 'login'
-  const rest = route.slice(ROUTES.ADMIN.length).replace(/^\//, '')
-  if (rest === 'library' || rest.startsWith('library/')) return 'library'
-  if (rest === 'news' || rest.startsWith('news/')) return 'news'
-  if (rest === 'login') return 'login'
-  return 'activities'
+function sectionOf(route) {
+  const rest = route.slice(ROUTES.ADMIN.length).replace(/^\//, '').split('/')[0]
+  return SECTIONS.includes(rest) ? rest : 'profile'
 }
 
 /**
- * @param {object} props
- * @param {string} props.route
+ * @param {string} route
+ */
+function activityPath(route) {
+  const parts = route.slice(ROUTES.ADMIN.length).replace(/^\//, '').split('/')
+  return {
+    categoryId: parts[0] === 'activities' ? parts[1] || '' : '',
+    tagId: parts[0] === 'activities' ? parts[2] || '' : '',
+  }
+}
+
+/**
+ * @param {{ route: string }} props
  */
 export function Admin({ route }) {
   const authed = isAdminLoggedIn()
-  const section = parseAdminSection(route)
+  const section = sectionOf(route)
+  const activity = activityPath(route)
 
   useEffect(() => {
-    if (!authed) return
-    if (route === ROUTES.ADMIN || route === `${ROUTES.ADMIN}/`) {
-      window.location.hash = `${ROUTES.ADMIN}/activities`
+    if (!authed && section !== 'login') {
+      window.location.hash = `${ROUTES.ADMIN}/login`
+      return
     }
-  }, [authed, route])
+    if (section === 'staff' && !isAdminRole()) {
+      window.location.hash = `${ROUTES.ADMIN}/profile`
+    }
+  }, [authed, section])
 
   if (!authed || section === 'login') {
     return (
-      <AdminLogin
-        onSuccess={() => {
-          window.location.hash = `${ROUTES.ADMIN}/activities`
-        }}
-      />
+      <ThemeProvider theme={adminTheme}>
+        <CssBaseline />
+        <AdminLogin
+          onSuccess={() => {
+            window.location.hash = `${ROUTES.ADMIN}/profile`
+          }}
+        />
+      </ThemeProvider>
     )
   }
 
+  if (section === 'staff' && !isAdminRole()) return null
+
   return (
-    <AdminLayout
-      active={section === 'login' ? 'activities' : section}
-      onLogout={() => {
-        window.location.hash = `${ROUTES.ADMIN}/login`
-      }}
-    >
-      {section === 'library' ? <AdminLibrary /> : null}
-      {section === 'news' ? <AdminNews /> : null}
-      {section === 'activities' ? <AdminActivities /> : null}
-    </AdminLayout>
+    <ThemeProvider theme={adminTheme}>
+      <CssBaseline />
+      <AdminLayout
+        active={section}
+        activityCategoryId={activity.categoryId}
+        activityTagId={activity.tagId}
+      >
+        {section === 'profile' ? <AdminProfile /> : null}
+        {section === 'news' ? <AdminNews /> : null}
+        {section === 'library' ? <AdminLibrary /> : null}
+        {section === 'activities' ? (
+          <AdminActivities
+            categoryId={activity.categoryId}
+            tagId={activity.tagId}
+          />
+        ) : null}
+        {section === 'staff' ? <AdminStaff /> : null}
+      </AdminLayout>
+    </ThemeProvider>
   )
 }

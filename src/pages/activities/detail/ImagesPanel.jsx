@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { LIBRARY_IMAGES } from '../../library/libraryData'
 import { LibraryLightbox } from '../../library/LibraryLightbox'
 
 const CARD_CLASS =
@@ -7,25 +6,30 @@ const CARD_CLASS =
 
 /**
  * Panel Hình ảnh — chỉ mount khi tab active; ảnh lazy-load.
- * Ưu tiên `item.images`; nếu trống thì dùng ảnh trong `assets/library`.
+ * Ảnh gallery của hoạt động trên database.
  * @param {object} props
  * @param {import('../activityData').ActivityItem} props.item
  */
 export function ImagesPanel({ item }) {
-  const fromItem = (item.images ?? []).filter(src => Boolean(src?.trim()))
-  const images = fromItem.length
-    ? fromItem.map((src, index) => ({
-        id: `${item.id}-img-${index}`,
-        src,
-        alt: item.title,
-      }))
-    : LIBRARY_IMAGES
+  const images = (item.images ?? [])
+    .filter(src => Boolean(src?.trim()))
+    .map((src, index) => ({
+      id: `${item.id}-img-${index}`,
+      src,
+      alt: item.title,
+    }))
 
   const [activeIndex, setActiveIndex] = useState(
     /** @type {number | null} */ (null)
   )
   const activeItem =
     activeIndex != null && images[activeIndex] ? images[activeIndex] : null
+
+  if (images.length === 0) {
+    return (
+      <p className="font-body text-sm text-brand-textheader/60">Chưa có ảnh.</p>
+    )
+  }
 
   return (
     <>

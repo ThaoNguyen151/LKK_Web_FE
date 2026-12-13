@@ -1,7 +1,5 @@
 import { cn } from '@utils'
 
-export { adminInputClass } from './adminInputClass'
-
 /**
  * @param {object} props
  * @param {string} props.label

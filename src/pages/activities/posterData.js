@@ -77,20 +77,8 @@ export const ACTIVITY_POSTERS_LANDSCAPE = mapPosterModules(
 export const ACTIVITY_POSTERS = ACTIVITY_POSTERS_PORTRAIT
 
 /**
- * @param {{ id?: string }} item
- * @param {ActivityPoster[]} pool
- */
-function pickFromPool(item, pool) {
-  if (pool.length === 0) return ''
-  const seed = [...(item.id ?? '')].reduce(
-    (sum, ch) => sum + ch.charCodeAt(0),
-    0
-  )
-  return pool[seed % pool.length].src
-}
-
-/**
- * Poster theo hướng đặt.
+ * Poster theo hướng đặt. Ưu tiên ảnh đã lưu trên database.
+ * Thiếu một hướng thì dùng hướng còn lại, không lấy ảnh mẫu local.
  * @param {{
  *   id?: string
  *   image?: string
@@ -101,24 +89,12 @@ function pickFromPool(item, pool) {
  * @returns {string}
  */
 export function getActivityPosterSrc(item, orientation = 'portrait') {
-  if (orientation === 'landscape') {
-    if (item.imageLandscape?.trim()) return item.imageLandscape.trim()
-  } else if (item.imagePortrait?.trim()) {
-    return item.imagePortrait.trim()
-  }
+  const portrait = item.imagePortrait?.trim() || ''
+  const landscape = item.imageLandscape?.trim() || ''
+  const shared = item.image?.trim() || ''
 
-  // `image` chung — dùng khi chưa tách dọc/ngang
-  if (item.image?.trim()) return item.image.trim()
-
-  if (orientation === 'landscape') {
-    const landscape = pickFromPool(item, ACTIVITY_POSTERS_LANDSCAPE)
-    if (landscape) return landscape
-    return pickFromPool(item, ACTIVITY_POSTERS_PORTRAIT)
-  }
-
-  const portrait = pickFromPool(item, ACTIVITY_POSTERS_PORTRAIT)
-  if (portrait) return portrait
-  return pickFromPool(item, ACTIVITY_POSTERS_LANDSCAPE)
+  if (orientation === 'landscape') return landscape || portrait || shared
+  return portrait || landscape || shared
 }
 
 /**

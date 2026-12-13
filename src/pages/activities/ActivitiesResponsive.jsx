@@ -22,6 +22,7 @@ import {
   getCategoryById,
   parseActivityRoute,
 } from './activityData'
+import { useActivityCatalog } from './catalogContext'
 import { ActivityDetailResponsive } from './ActivityDetailResponsive'
 import {
   ACTIVITIES_MOBILE_BELOW_HEADER,
@@ -312,7 +313,8 @@ function ActivityCategoryTabsBar({ categoryId, activeTabId, tabs }) {
  * @param {string} props.tabId
  */
 function ActivitiesListMobile({ route, categoryId, tabId }) {
-  const category = getCategoryById(categoryId)
+  const { categories, items, ready } = useActivityCatalog()
+  const category = getCategoryById(categoryId, categories)
   const activeTabId = category.tabs.some(tab => tab.id === tabId)
     ? tabId
     : (category.tabs[0]?.id ?? '')
@@ -339,8 +341,9 @@ function ActivitiesListMobile({ route, categoryId, tabId }) {
         tabId: activeTabId,
         query: appliedQuery,
         sort,
+        items: ready ? items : [],
       }),
-    [categoryId, activeTabId, appliedQuery, sort]
+    [categoryId, activeTabId, appliedQuery, sort, ready, items]
   )
 
   const revealKey = useMemo(
@@ -639,7 +642,8 @@ function ActivitiesListMobile({ route, categoryId, tabId }) {
  * @param {string} [props.route]
  */
 export function ActivitiesResponsive({ route = ROUTES.ACTIVITIES }) {
-  const { categoryId, tabId, itemId } = parseActivityRoute(route)
+  const { categories } = useActivityCatalog()
+  const { categoryId, tabId, itemId } = parseActivityRoute(route, categories)
 
   if (itemId) {
     return <ActivityDetailResponsive itemId={itemId} categoryId={categoryId} />

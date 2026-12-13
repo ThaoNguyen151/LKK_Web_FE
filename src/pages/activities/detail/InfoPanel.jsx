@@ -1,4 +1,4 @@
-import { getInfoFieldsForCategory } from '../activityData'
+import { infoFieldValue, infoFieldsForItem } from '../activityData'
 import { getActivityPosterSrc } from '../posterData'
 import { ScrollFadeContainer } from './ScrollFadeContainer'
 
@@ -40,7 +40,7 @@ function formatPlayTitleValue(value) {
  * @param {boolean} [props.splitPlayTitle] Tựa vở: vế đầu bold, phần dài không bold
  */
 function InfoField({ label, value, large = false, splitPlayTitle = false }) {
-  const trimmed = value?.trim() ?? ''
+  const trimmed = infoFieldValue(value)
   const content = !trimmed
     ? 'Đang cập nhật'
     : splitPlayTitle
@@ -74,7 +74,7 @@ function InfoField({ label, value, large = false, splitPlayTitle = false }) {
  * @param {import('react').RefObject<HTMLElement | null>} [props.sidebarRef]
  */
 export function InfoPanel({ item, scrollRef, onScrollState, sidebarRef }) {
-  const fields = getInfoFieldsForCategory(item.categoryId)
+  const fields = infoFieldsForItem(item)
   const info = item.info ?? {}
   /** Web detail — poster dọc */
   const posterSrc = getActivityPosterSrc(item, 'portrait')
