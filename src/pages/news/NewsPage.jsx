@@ -11,6 +11,7 @@ import {
   getNewsPage,
   newsPagePath,
   parseNewsPage,
+  usePublishedNews,
 } from './newsData'
 
 const SCROLL_TOP_THRESHOLD = 120
@@ -76,11 +77,16 @@ export function NewsDesktop({ route = ROUTES.NEWS }) {
   const [sort, setSort] = useState(
     /** @type {'desc' | 'asc' | 'az' | 'za'} */ ('desc')
   )
+  const published = usePublishedNews()
   const {
     items,
     totalPages,
     page: safePage,
-  } = getNewsPage(requestedPage, NEWS_PAGE_SIZE, { query, sort })
+  } = getNewsPage(requestedPage, NEWS_PAGE_SIZE, {
+    query,
+    sort,
+    items: published,
+  })
 
   const [scrolled, setScrolled] = useState(false)
   const [atBottom, setAtBottom] = useState(false)

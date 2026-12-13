@@ -56,6 +56,7 @@ import iconHDK from '@assets/images/activity/iconHDK.png'
  * @property {string} [infoUrl]
  * @property {('info'|'images'|'video')[]} [detailTabs]
  * @property {Record<string, string>} [info]
+ * @property {ActivityInfoField[]} [infoFields]
  * @property {string} [description]
  * @property {string[]} [images]
  * @property {ActivityVideoPart[]} [videoParts]
@@ -430,24 +431,51 @@ export function activityTabPath(categoryId, tabId) {
 }
 
 /**
- * Parse category id from hash path like `/activities/san-khau` or `/activities`.
- * @param {string} route
+ * @param {string} id
+ * @param {ActivityCategory[]} categories
  */
-export function parseActivityCategory(route) {
-  if (!route.startsWith('/activities')) return DEFAULT_CATEGORY_ID
-  const rest = route.slice('/activities'.length).replace(/^\//, '')
-  const id = rest.split('/')[0]
-  if (ACTIVITY_CATEGORIES.some(c => c.id === id)) return id
-  return DEFAULT_CATEGORY_ID
+function resolveCategoryId(id, categories) {
+  if (
+    id === 'phim-anh' &&
+    categories.some(category => category.id === 'phim')
+  ) {
+    return 'phim'
+  }
+  if (categories.some(category => category.id === id)) return id
+  return categories[0]?.id ?? DEFAULT_CATEGORY_ID
 }
 
 /**
  * @param {string} route
+ * @param {ActivityCategory[]} [categories]
+ */
+export function parseActivityCategory(route, categories = ACTIVITY_CATEGORIES) {
+  const list = categories.length ? categories : ACTIVITY_CATEGORIES
+  if (!route.startsWith('/activities'))
+    return list[0]?.id ?? DEFAULT_CATEGORY_ID
+  const rest = route.slice('/activities'.length).replace(/^\//, '')
+  const id = rest.split('/')[0]
+  return resolveCategoryId(id, list)
+}
+
+/**
+ * @param {string} value
+ */
+function isActivityId(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    value
+  )
+}
+
+/**
+ * @param {string} route
+ * @param {ActivityCategory[]} [categories]
  * @returns {{ categoryId: string, tabId: string, itemId: string | null }}
  */
-export function parseActivityRoute(route) {
-  const categoryId = parseActivityCategory(route)
-  const category = getCategoryById(categoryId)
+export function parseActivityRoute(route, categories = ACTIVITY_CATEGORIES) {
+  const list = categories.length ? categories : ACTIVITY_CATEGORIES
+  const categoryId = parseActivityCategory(route, list)
+  const category = getCategoryById(categoryId, list)
   const defaultTabId = category.tabs[0]?.id ?? ''
 
   if (!route.startsWith('/activities')) {
@@ -472,7 +500,11 @@ export function parseActivityRoute(route) {
     return { categoryId, tabId: segment, itemId: null }
   }
 
-  // Detail item
+  if (isActivityId(segment)) {
+    return { categoryId, tabId: defaultTabId, itemId: segment }
+  }
+
+  // Detail item cũ trong dữ liệu mẫu
   if (ACTIVITY_ITEMS.some(item => item.id === segment)) {
     const item = ACTIVITY_ITEMS.find(entry => entry.id === segment)
     return {
@@ -490,7 +522,27 @@ export function parseActivityRoute(route) {
  * @returns {ActivityInfoField[]}
  */
 export function getInfoFieldsForCategory(categoryId) {
-  return ACTIVITY_INFO_FIELDS[categoryId] ?? ACTIVITY_INFO_FIELDS.khac
+  const key = categoryId === 'phim' ? 'phim-anh' : categoryId
+  return ACTIVITY_INFO_FIELDS[key] ?? ACTIVITY_INFO_FIELDS.khac
+}
+
+/**
+ * @param {ActivityItem} item
+ */
+export function infoFieldsForItem(item) {
+  return item.infoFields?.length
+    ? item.infoFields
+    : getInfoFieldsForCategory(item.categoryId)
+}
+
+/**
+ * Bỏ giá trị trống và chữ "string" (placeholder), để ô hiện "Đang cập nhật".
+ * @param {unknown} value
+ */
+export function infoFieldValue(value) {
+  const text = String(value ?? '').trim()
+  if (!text || text.toLowerCase() === 'string') return ''
+  return text
 }
 
 /** @type {ActivityCategory[]} */
@@ -845,10 +897,13 @@ export const DEFAULT_CATEGORY_ID = ACTIVITY_CATEGORIES[0].id
 /**
  * @param {string} categoryId
  */
-export function getCategoryById(categoryId) {
-  return (
-    ACTIVITY_CATEGORIES.find(c => c.id === categoryId) ?? ACTIVITY_CATEGORIES[0]
-  )
+/**
+ * @param {string} categoryId
+ * @param {ActivityCategory[]} [categories]
+ */
+export function getCategoryById(categoryId, categories = ACTIVITY_CATEGORIES) {
+  const list = categories.length ? categories : ACTIVITY_CATEGORIES
+  return list.find(category => category.id === categoryId) ?? list[0]
 }
 
 /**
@@ -857,15 +912,17 @@ export function getCategoryById(categoryId) {
  * @param {string} opts.tabId
  * @param {string} [opts.query]
  * @param {'desc' | 'asc' | 'az' | 'za'} [opts.sort]
+ * @param {ActivityItem[]} [opts.items]
  */
 export function getActivityItems({
   categoryId,
   tabId,
   query = '',
   sort = 'desc',
+  items = ACTIVITY_ITEMS,
 }) {
   const q = query.trim().toLowerCase()
-  let list = ACTIVITY_ITEMS.filter(
+  let list = items.filter(
     item => item.categoryId === categoryId && item.tabId === tabId
   )
 

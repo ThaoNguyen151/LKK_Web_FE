@@ -1,86 +1,193 @@
-import { cn, ROUTES } from '@utils'
-import { logoutAdmin, getAdminSession, resetAdminStore } from '@services/admin'
-import { AdminButton } from './AdminUi'
+import { useEffect, useState } from 'react'
+import {
+  AppBar,
+  Box,
+  Button,
+  Divider,
+  Drawer,
+  List,
+  ListItemButton,
+  ListItemText,
+  Snackbar,
+  Toolbar,
+  Typography,
+} from '@mui/material'
+import { ROUTES } from '@utils'
+import {
+  getAdminSession,
+  isAdminRole,
+  logoutAdmin,
+} from '@services/admin/authStore'
+import { api } from '@services/admin/api'
+import { NotifyContext } from './notify'
+
+/**
+ * @typedef {{ id: string, label: string }} ActivityNavTag
+ * @typedef {{ id: string, label: string, tags: ActivityNavTag[] }} ActivityNavGroup
+ */
+
+const BAR_HEIGHT = 64
 
 const NAV = [
-  { id: 'activities', label: 'Hoạt động', href: `${ROUTES.ADMIN}/activities` },
-  { id: 'library', label: 'Thư viện', href: `${ROUTES.ADMIN}/library` },
+  { id: 'profile', label: 'Trang cá nhân', href: `${ROUTES.ADMIN}/profile` },
   { id: 'news', label: 'Tin tức', href: `${ROUTES.ADMIN}/news` },
+  { id: 'library', label: 'Thư viện', href: `${ROUTES.ADMIN}/library` },
+  { id: 'activities', label: 'Hoạt động', href: `${ROUTES.ADMIN}/activities` },
+]
+
+const ADMIN_NAV = [
+  { id: 'staff', label: 'Nhân sự', href: `${ROUTES.ADMIN}/staff` },
 ]
 
 /**
- * @param {object} props
- * @param {'activities' | 'library' | 'news'} props.active
- * @param {import('react').ReactNode} props.children
- * @param {() => void} props.onLogout
+ * @param {{
+ *   active: string,
+ *   activityCategoryId?: string,
+ *   activityTagId?: string,
+ *   children: import('react').ReactNode,
+ * }} props
  */
-export function AdminLayout({ active, children, onLogout }) {
+export function AdminLayout({
+  active,
+  activityCategoryId = '',
+  activityTagId = '',
+  children,
+}) {
   const session = getAdminSession()
+  const [notice, setNotice] = useState('')
+  const [activityGroups, setActivityGroups] = useState(
+    /** @type {ActivityNavGroup[]} */ ([])
+  )
+  const items = isAdminRole() ? [...NAV, ...ADMIN_NAV] : NAV
+  const openGroup = activityGroups.find(
+    group => group.id === activityCategoryId
+  )
 
-  function handleLogout() {
-    logoutAdmin()
-    onLogout()
-  }
-
-  function handleReset() {
-    if (
-      !window.confirm(
-        'Khôi phục dữ liệu admin về bản seed từ FE? Thay đổi local sẽ mất.'
+  useEffect(() => {
+    if (active !== 'activities') return
+    api('/api/v1/activities/lookups', { auth: false })
+      .then(groups =>
+        setActivityGroups(
+          /** @type {ActivityNavGroup[]} */ (
+            Array.isArray(groups) ? groups : []
+          )
+        )
       )
-    ) {
-      return
+      .catch(() => setActivityGroups([]))
+  }, [active])
+
+  async function handleLogout() {
+    try {
+      await api('/api/v1/auth/logout', { method: 'POST' })
+    } catch {
+      /* Phiên hết hạn vẫn xóa token local. */
     }
-    resetAdminStore()
+    logoutAdmin()
+    window.location.hash = `${ROUTES.ADMIN}/login`
   }
 
   return (
-    <div className="min-h-dvh bg-brand-soft text-brand-textheader">
-      <header className="sticky top-0 z-40 border-b border-brand-home1/10 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div>
-            <p className="font-body text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-home1/55">
-              LKK Admin
-            </p>
-            <h1 className="font-display text-2xl italic text-brand-home1">
-              Quản trị nội dung
-            </h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-brand-home1/10 px-3 py-1 font-body text-xs font-semibold text-brand-home1">
-              {session?.username ?? 'admin'}
-            </span>
-            <AdminButton variant="ghost" onClick={handleReset}>
-              Reset data
-            </AdminButton>
-            <a href={`#${ROUTES.HOME}`}>
-              <AdminButton variant="secondary">Xem site</AdminButton>
-            </a>
-            <AdminButton variant="danger" onClick={handleLogout}>
+    <NotifyContext.Provider value={setNotice}>
+      <Box
+        sx={{
+          display: 'flex',
+          minHeight: '100dvh',
+          bgcolor: 'background.default',
+        }}
+      >
+        <AppBar position="fixed" color="inherit" elevation={0}>
+          <Toolbar sx={{ minHeight: BAR_HEIGHT, height: BAR_HEIGHT, px: 2 }}>
+            <Typography variant="h6" color="primary" sx={{ flexGrow: 1 }}>
+              Quản trị LKK
+            </Typography>
+            <Typography variant="body2" sx={{ mr: 2 }}>
+              {session?.user?.displayName || session?.user?.username}
+            </Typography>
+            <Button href={`#${ROUTES.HOME}`} color="inherit">
+              Xem site
+            </Button>
+            <Button color="primary" onClick={handleLogout}>
               Đăng xuất
-            </AdminButton>
-          </div>
-        </div>
-        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-3 sm:px-6">
-          {NAV.map(item => (
-            <a
-              key={item.id}
-              href={`#${item.href}`}
-              className={cn(
-                'shrink-0 rounded-full px-4 py-2 font-body text-sm font-semibold transition',
-                active === item.id
-                  ? 'bg-brand-home1 text-white'
-                  : 'bg-white text-brand-textheader/65 ring-1 ring-brand-home1/10 hover:text-brand-home1'
-              )}
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        {children}
-      </main>
-    </div>
+            </Button>
+          </Toolbar>
+        </AppBar>
+        <Drawer
+          variant="permanent"
+          sx={{
+            width: 240,
+            flexShrink: 0,
+            [`& .MuiDrawer-paper`]: {
+              width: 240,
+              boxSizing: 'border-box',
+              top: BAR_HEIGHT,
+              height: `calc(100% - ${BAR_HEIGHT}px)`,
+              overflowY: 'auto',
+            },
+          }}
+        >
+          <Divider />
+          <List disablePadding>
+            {items.map(item => (
+              <Box key={item.id}>
+                <ListItemButton
+                  selected={
+                    active === item.id &&
+                    !(item.id === 'activities' && activityCategoryId)
+                  }
+                  href={`#${item.href}`}
+                  component="a"
+                >
+                  <ListItemText primary={item.label} />
+                </ListItemButton>
+                {item.id === 'activities' && active === 'activities'
+                  ? activityGroups.map(group => (
+                      <Box key={group.id}>
+                        <ListItemButton
+                          selected={
+                            activityCategoryId === group.id && !activityTagId
+                          }
+                          href={`#${ROUTES.ADMIN}/activities/${group.id}`}
+                          component="a"
+                          sx={{ pl: 4, py: 0.75 }}
+                        >
+                          <ListItemText
+                            primary={group.label}
+                            slotProps={{ primary: { variant: 'body2' } }}
+                          />
+                        </ListItemButton>
+                        {openGroup?.id === group.id
+                          ? group.tags.map(tag => (
+                              <ListItemButton
+                                key={tag.id}
+                                selected={activityTagId === tag.id}
+                                href={`#${ROUTES.ADMIN}/activities/${group.id}/${tag.id}`}
+                                component="a"
+                                sx={{ pl: 6, py: 0.5 }}
+                              >
+                                <ListItemText
+                                  primary={tag.label}
+                                  slotProps={{ primary: { variant: 'body2' } }}
+                                />
+                              </ListItemButton>
+                            ))
+                          : null}
+                      </Box>
+                    ))
+                  : null}
+              </Box>
+            ))}
+          </List>
+        </Drawer>
+        <Box component="main" sx={{ flexGrow: 1, p: 3, mt: `${BAR_HEIGHT}px` }}>
+          {children}
+        </Box>
+        <Snackbar
+          open={Boolean(notice)}
+          autoHideDuration={3500}
+          message={notice}
+          onClose={() => setNotice('')}
+        />
+      </Box>
+    </NotifyContext.Provider>
   )
 }

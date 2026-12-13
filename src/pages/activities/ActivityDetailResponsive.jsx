@@ -16,13 +16,13 @@ import {
 } from '@components/icon'
 import { PageShell } from '@layouts'
 import { cn } from '@utils'
-import { LIBRARY_IMAGES } from '../library/libraryData'
 import { LibraryLightbox } from '../library/LibraryLightbox'
 import {
   activityCategoryPath,
-  getActivityById,
-  getInfoFieldsForCategory,
+  infoFieldValue,
+  infoFieldsForItem,
 } from './activityData'
+import { useActivityDetail } from './catalogContext'
 import {
   ACTIVITIES_MOBILE_BELOW_HEADER,
   ACTIVITIES_MOBILE_EDGE_FADE_THRESHOLD,
@@ -83,7 +83,7 @@ function InfoFieldMobile({
   large = false,
   splitPlayTitle = false,
 }) {
-  const trimmed = value?.trim() ?? ''
+  const trimmed = infoFieldValue(value)
   const empty = !trimmed
 
   return (
@@ -115,7 +115,7 @@ function InfoFieldMobile({
  * @param {import('./activityData').ActivityItem} props.item
  */
 function InfoPanelMobile({ item }) {
-  const fields = getInfoFieldsForCategory(item.categoryId)
+  const fields = infoFieldsForItem(item)
   const info = item.info ?? {}
   /** Mobile detail — poster ngang */
   const posterSrc = getActivityPosterSrc(item, 'landscape')
@@ -188,14 +188,13 @@ function InfoPanelMobile({ item }) {
  * @param {import('./activityData').ActivityItem} props.item
  */
 function ImagesPanelMobile({ item }) {
-  const fromItem = (item.images ?? []).filter(src => Boolean(src?.trim()))
-  const images = fromItem.length
-    ? fromItem.map((src, index) => ({
-        id: `${item.id}-img-${index}`,
-        src,
-        alt: item.title,
-      }))
-    : LIBRARY_IMAGES
+  const images = (item.images ?? [])
+    .filter(src => Boolean(src?.trim()))
+    .map((src, index) => ({
+      id: `${item.id}-img-${index}`,
+      src,
+      alt: item.title,
+    }))
 
   const [activeIndex, setActiveIndex] = useState(
     /** @type {number | null} */ (null)
@@ -872,7 +871,7 @@ function VideoPanelMobile({ item, onRevealKeyChange }) {
  * @param {string} props.categoryId
  */
 export function ActivityDetailResponsive({ itemId, categoryId }) {
-  const item = getActivityById(itemId)
+  const { item, status } = useActivityDetail(itemId)
   const contentScrollRef = useRef(/** @type {HTMLElement | null} */ (null))
   const [tabByItem, setTabByItem] = useState(
     /** @type {Record<string, 'info'|'images'|'video'>} */ ({})
@@ -924,7 +923,9 @@ export function ActivityDetailResponsive({ itemId, categoryId }) {
           )}
         >
           <p className="font-body text-sm text-gray-500">
-            Không tìm thấy nội dung.
+            {status === 'loading'
+              ? 'Đang tải thông tin.'
+              : 'Không tìm thấy nội dung.'}
           </p>
           <a
             href={`#${activityCategoryPath(categoryId)}`}
@@ -959,8 +960,8 @@ export function ActivityDetailResponsive({ itemId, categoryId }) {
           <ActivityCategoryBarMobile activeId={categoryId} />
           <div className="relative left-1/2 w-screen max-w-[100vw] -translate-x-1/2 bg-brand-home1/10">
             <div className="home-mobile-section">
-              <div className="home-mobile-content flex items-center justify-center overflow-x-auto hide-scrollbar py-3">
-                <div className="flex w-max items-center justify-center gap-8">
+              <div className="home-mobile-content flex items-center justify-center py-3">
+                <div className="flex w-full items-center justify-center gap-8">
                   {tabs.map(tab => {
                     const active = tab === activeTab
                     return (
@@ -996,7 +997,7 @@ export function ActivityDetailResponsive({ itemId, categoryId }) {
             <div className="home-mobile-content">
               <ActivitiesRevealSlot className="mb-5 mt-5">
                 <h1
-                  className="font-display text-[36px] italic leading-[1.05] tracking-wide text-brand-home1"
+                  className="max-w-full whitespace-normal font-display text-[36px] italic leading-[1.15] tracking-wide text-brand-home1 [overflow-wrap:anywhere]"
                   style={{ WebkitTextStroke: '0.2px #5a3bc4' }}
                 >
                   {item.title.toUpperCase()}

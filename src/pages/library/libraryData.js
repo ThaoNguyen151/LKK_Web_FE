@@ -1,3 +1,5 @@
+import { fetchPublishedLibrary } from '@services/public/content'
+
 /**
  * Thư viện ảnh.
  *
@@ -39,33 +41,13 @@ export const LIBRARY_IMAGES = Object.entries(libraryModules)
   })
 
 /**
- * Nguồn ảnh thư viện.
- * - Không có `VITE_LIBRARY_API_URL` → dùng LIBRARY_IMAGES (assets local / URL tĩnh).
- * - Có API → GET JSON `[{ id, src, alt? }]` hoặc `{ items: [...] }`.
- *
+ * Ảnh thư viện đã xuất bản trên database.
  * @returns {Promise<LibraryImage[]>}
  */
 export async function fetchLibraryImages() {
-  const apiUrl = import.meta.env.VITE_LIBRARY_API_URL
-  if (!apiUrl) {
-    return LIBRARY_IMAGES
-  }
-
   try {
-    const res = await fetch(apiUrl)
-    if (!res.ok) throw new Error(`Library API ${res.status}`)
-    const data = await res.json()
-    const items = Array.isArray(data) ? data : data.items
-    if (!Array.isArray(items)) return LIBRARY_IMAGES
-
-    return items
-      .map((item, index) => ({
-        id: String(item.id ?? index),
-        src: String(item.src ?? item.url ?? ''),
-        alt: item.alt ? String(item.alt) : 'Lê Khánh',
-      }))
-      .filter(item => item.src)
+    return await fetchPublishedLibrary()
   } catch {
-    return LIBRARY_IMAGES
+    return []
   }
 }

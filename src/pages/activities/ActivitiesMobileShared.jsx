@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import rectFull from '@assets/Rectangle-full.png'
 import { cn } from '@utils'
 import { ACTIVITY_CATEGORIES, activityCategoryPath } from './activityData'
+import { useActivityCatalog } from './catalogContext'
 
 /**
  * Padding dưới header trắng mobile — chỉ trang hoạt động
@@ -120,11 +121,13 @@ function mobileCategoryLabel(cat) {
  * @param {string} props.activeId
  */
 export function ActivityCategoryBarMobile({ activeId }) {
+  const { categories } = useActivityCatalog()
+  const nav = categories.length ? categories : ACTIVITY_CATEGORIES
   return (
     <nav aria-label="Danh mục hoạt động" className="w-full bg-brand-home1">
       <div className="home-mobile-section">
         <div className="home-mobile-content flex items-stretch">
-          {ACTIVITY_CATEGORIES.map(cat => {
+          {nav.map(cat => {
             const active = cat.id === activeId
             return (
               <a

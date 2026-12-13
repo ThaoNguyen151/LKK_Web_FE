@@ -2,11 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Header } from '@components/common'
 import { PageShell } from '@layouts'
 import { ROUTES, cn } from '@utils'
-import {
-  activityCategoryPath,
-  getActivityById,
-  getCategoryById,
-} from './activityData'
+import { activityCategoryPath, getCategoryById } from './activityData'
+import { useActivityCatalog, useActivityDetail } from './catalogContext'
 import { ActivitiesBackdrop } from './ActivitiesBackdrop'
 import { ActivityScrollAside } from './ActivityScrollAside'
 import {
@@ -39,7 +36,7 @@ function DetailHeader({ item, category, activeTab, onTabChange }) {
         activeTab === 'images' ? 'mb-[-12px]' : 'mb-1'
       )}
     >
-      <p className="mb-3 mt-5 font-body text-[10px] leading-tight text-brand-home1/70 sm:text-[11px]">
+      <p className="mb-3 mt-5 min-w-0 font-body text-[10px] leading-snug text-brand-home1/70 [overflow-wrap:anywhere] sm:text-[11px]">
         <a
           href={`#${ROUTES.HOME}`}
           className="font-semibold text-brand-home1 hover:underline"
@@ -59,7 +56,7 @@ function DetailHeader({ item, category, activeTab, onTabChange }) {
 
       <div className="mb-0 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
         <h1
-          className="min-w-0 shrink font-display text-3xl italic tracking-wide text-brand-home1 sm:max-w-[63%] sm:text-4xl lg:text-5xl lg:leading-[52px]"
+          className="min-w-0 flex-1 whitespace-normal font-display text-3xl italic leading-tight tracking-wide text-brand-home1 [overflow-wrap:anywhere] sm:text-4xl lg:text-5xl lg:leading-[1.15]"
           style={{ WebkitTextStroke: '0.2px #5a3bc4' }}
         >
           {item.title.toUpperCase()}
@@ -73,8 +70,8 @@ function DetailHeader({ item, category, activeTab, onTabChange }) {
           }}
         />
 
-        <div className="mt-3 min-w-0 overflow-x-auto overflow-y-hidden hide-scrollbar pb-3 sm:flex-1">
-          <div className="flex w-max flex-nowrap items-center gap-x-8 sm:gap-x-10">
+        <div className="shrink-0 pb-1 sm:pb-3">
+          <div className="flex flex-nowrap items-center gap-x-8 sm:gap-x-10">
             {tabs.map(tab => {
               const active = tab === activeTab
               return (
@@ -107,8 +104,9 @@ function DetailHeader({ item, category, activeTab, onTabChange }) {
  * @param {import('react').ReactNode} [props.sidebar]
  */
 export function ActivityDetail({ itemId, categoryId, sidebar }) {
-  const item = getActivityById(itemId)
-  const category = getCategoryById(categoryId)
+  const { categories } = useActivityCatalog()
+  const { item, status } = useActivityDetail(itemId)
+  const category = getCategoryById(categoryId, categories)
   const sidebarWrapRef = useRef(/** @type {HTMLDivElement | null} */ (null))
   const panelScrollRef = useRef(
     /** @type {{ scrollToTop: () => void } | null} */ (null)
@@ -149,7 +147,9 @@ export function ActivityDetail({ itemId, categoryId, sidebar }) {
         <Header variant="fixed" />
         <main className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center pt-header">
           <p className="font-body text-sm text-gray-500">
-            Không tìm thấy nội dung.
+            {status === 'loading'
+              ? 'Đang tải thông tin.'
+              : 'Không tìm thấy nội dung.'}
           </p>
           <a
             href={`#${activityCategoryPath(categoryId)}`}

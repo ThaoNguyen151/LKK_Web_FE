@@ -1,5 +1,6 @@
 import { useBreakpoint } from '@hooks'
 import { ROUTES } from '@utils'
+import { ActivityCatalogProvider } from './activityCatalog.jsx'
 import { ActivitiesDesktop } from './ActivitiesPage'
 import { ActivitiesResponsive } from './ActivitiesResponsive'
 
@@ -11,9 +12,11 @@ import { ActivitiesResponsive } from './ActivitiesResponsive'
 export function Activities({ route = ROUTES.ACTIVITIES }) {
   const { isCanvasLayout } = useBreakpoint()
 
-  if (!isCanvasLayout) {
-    return <ActivitiesResponsive route={route} />
-  }
+  const page = isCanvasLayout ? (
+    <ActivitiesDesktop route={route} />
+  ) : (
+    <ActivitiesResponsive route={route} />
+  )
 
-  return <ActivitiesDesktop route={route} />
+  return <ActivityCatalogProvider>{page}</ActivityCatalogProvider>
 }

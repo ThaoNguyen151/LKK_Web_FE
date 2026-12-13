@@ -1,499 +1,1098 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
-  ACTIVITY_CATEGORIES,
-  ACTIVITY_INFO_FIELDS,
-} from '@pages/activities/activityData'
-import {
-  createAdminActivity,
-  deleteAdminActivity,
-  updateAdminActivity,
-} from '@services/admin'
-import { useAdminStore } from '@hooks/useAdminStore'
-import { AdminButton, AdminField, AdminModal, adminInputClass } from './AdminUi'
+  Alert,
+  Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  MenuItem,
+  Paper,
+  Stack,
+  Switch,
+  TextField,
+  Typography,
+} from '@mui/material'
+import { api } from '@services/admin/api'
+import { ROUTES } from '@utils'
+import { useNotify } from './notify'
+import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 
 /**
- * @param {Partial<import('@pages/activities/activityData').ActivityItem> | null} item
+ * @typedef {{ key: string, label: string }} ActivityField
+ * @typedef {{ id: string, label: string, fields?: ActivityField[] }} ActivityTag
+ * @typedef {{ id: string, label: string, tags?: ActivityTag[] }} ActivityCategory
+ * @typedef {{
+ *   id: string,
+ *   categoryId: string,
+ *   tabId: string,
+ *   title: string,
+ *   year?: string,
+ *   isPublished?: boolean,
+ * }} ActivityItem
+ * @typedef {{
+ *   id?: string,
+ *   categoryId: string,
+ *   tabId: string,
+ *   slug: string,
+ *   badge: string,
+ *   title: string,
+ *   subtitle: string,
+ *   year: string,
+ *   description: string,
+ *   isPublished: boolean,
+ *   attrs: Record<string, string>,
+ * }} ActivityForm
+ * @typedef {{ id: string, kind: 'image' | 'video' }} MediaTarget
+ * @typedef {{ id: string, alt?: string, src?: string, sortOrder?: number }} GalleryImage
+ * @typedef {{ id: string, label: string, code: string, sortOrder?: number }} VideoPart
+ * @typedef {{
+ *   id: string,
+ *   title?: string,
+ *   url?: string,
+ *   episode?: number | null,
+ *   partId?: string | null,
+ *   thumbnailUrl?: string,
+ *   sortOrder?: number,
+ * }} ActivityVideo
+ * @typedef {{ hasVideo?: boolean, parts?: VideoPart[], videos?: ActivityVideo[] }} VideoSection
+ * @typedef {
+ *   | { type: 'part-add' }
+ *   | { type: 'part-edit', item: VideoPart }
+ *   | { type: 'video-add' }
+ *   | { type: 'video-edit', item: ActivityVideo }
+ * } VideoMode
  */
-function emptyForm(item) {
-  const categoryId =
-    item?.categoryId || ACTIVITY_CATEGORIES[0]?.id || 'san-khau'
-  const category = ACTIVITY_CATEGORIES.find(c => c.id === categoryId)
-  const tabId = item?.tabId || category?.tabs[0]?.id || ''
 
-  return {
-    id: item?.id || '',
-    categoryId,
-    tabId,
-    badge: item?.badge || category?.label || '',
-    year: item?.year || '',
-    title: item?.title || '',
-    subtitle: item?.subtitle || '',
-    image: item?.image || '',
-    description: item?.description || '',
-    info: { ...(item?.info || {}) },
-    imagesText: (item?.images || []).join('\n'),
-    videosText: (item?.videos || []).map(v => `${v.title}|${v.url}`).join('\n'),
-    isPublished:
-      /** @type {{ isPublished?: boolean }} */ (item)?.isPublished !== false,
-  }
+/** @param {unknown} err */
+function errorMessage(err) {
+  return err instanceof Error ? err.message : 'Có lỗi xảy ra.'
+}
+
+const EMPTY = {
+  categoryId: '',
+  tabId: '',
+  slug: '',
+  badge: '',
+  title: '',
+  subtitle: '',
+  year: '',
+  description: '',
+  isPublished: false,
+  attrs: {},
 }
 
 /**
- * @param {object} props
- * @param {boolean} props.open
- * @param {object | null} props.item
- * @param {boolean} props.isNew
- * @param {() => void} props.onClose
- * @param {(payload: object) => void} props.onSubmit
+ * @param {{ categoryId: string, tagId: string }} props
  */
-function ActivityFormModal({ open, item, isNew, onClose, onSubmit }) {
-  const [form, setForm] = useState(() => emptyForm(item))
+export function AdminActivities({ categoryId, tagId }) {
+  const notify = useNotify()
+  const [categories, setCategories] = useState(
+    /** @type {ActivityCategory[]} */ ([])
+  )
+  const [items, setItems] = useState(/** @type {ActivityItem[]} */ ([]))
   const [error, setError] = useState('')
+  const [form, setForm] = useState(/** @type {ActivityForm | null} */ (null))
+  const [media, setMedia] = useState(/** @type {MediaTarget | null} */ (null))
 
-  const formKey = `${open}-${item?.id ?? 'new'}`
-  const [prevKey, setPrevKey] = useState(formKey)
-  if (prevKey !== formKey) {
-    setPrevKey(formKey)
-    setForm(emptyForm(item))
-    setError('')
+  /** @param {Partial<ActivityForm>} patch */
+  function patchForm(patch) {
+    setForm(current => (current ? { ...current, ...patch } : current))
   }
 
-  const tabs = useMemo(() => {
-    const cat = ACTIVITY_CATEGORIES.find(c => c.id === form.categoryId)
-    return cat?.tabs ?? []
-  }, [form.categoryId])
+  const category = categories.find(item => item.id === form?.categoryId)
+  const tags = category?.tags || []
+  const fields = tags.find(item => item.id === form?.tabId)?.fields || []
 
-  const infoFields = ACTIVITY_INFO_FIELDS[form.categoryId] || []
-
-  /**
-   * @param {string} key
-   * @param {string | boolean} value
-   */
-  function setField(key, value) {
-    setForm(prev => ({ ...prev, [key]: value }))
-  }
-
-  /**
-   * @param {string} key
-   * @param {string} value
-   */
-  function setInfo(key, value) {
-    setForm(prev => ({
-      ...prev,
-      info: { ...prev.info, [key]: value },
-    }))
-  }
-
-  function handleCategoryChange(categoryId) {
-    const cat = ACTIVITY_CATEGORIES.find(c => c.id === categoryId)
-    setForm(prev => ({
-      ...prev,
-      categoryId,
-      tabId: cat?.tabs[0]?.id || '',
-      badge: prev.badge || cat?.label || '',
-    }))
-  }
-
-  function handleSave() {
-    setError('')
-    if (!form.title.trim()) {
-      setError('Vui lòng nhập tiêu đề.')
-      return
+  async function load() {
+    try {
+      const [taxonomy, rows] = await Promise.all([
+        api('/api/v1/activities/lookups', { auth: false }),
+        api('/api/v1/activities/manage'),
+      ])
+      setCategories(taxonomy)
+      setItems(rows)
+      setError('')
+    } catch (err) {
+      setError(errorMessage(err))
     }
-    if (!form.categoryId || !form.tabId) {
-      setError('Chọn category và tab.')
-      return
-    }
+  }
 
-    const images = form.imagesText
-      .split('\n')
-      .map(s => s.trim())
-      .filter(Boolean)
+  useEffect(() => {
+    api('/api/v1/activities/lookups', { auth: false })
+      .then(data => setCategories(Array.isArray(data) ? data : []))
+      .catch(err => setError(errorMessage(err)))
+  }, [])
 
-    const videos = form.videosText
-      .split('\n')
-      .map(line => line.trim())
-      .filter(Boolean)
-      .map((line, index) => {
-        const [title, url] = line.split('|').map(s => s.trim())
-        return {
-          id: `v-${index + 1}`,
-          title: title || `Video ${index + 1}`,
-          url: url || title || '',
-        }
+  useEffect(() => {
+    if (!categoryId || !tagId) return
+    let cancelled = false
+    Promise.all([
+      api('/api/v1/activities/lookups', { auth: false }),
+      api('/api/v1/activities/manage'),
+    ])
+      .then(([taxonomy, rows]) => {
+        if (cancelled) return
+        setCategories(taxonomy)
+        setItems(rows)
+        setError('')
       })
-      .filter(v => v.url)
+      .catch(err => {
+        if (!cancelled) setError(errorMessage(err))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [categoryId, tagId])
 
-    const detailTabs = ['info', 'images']
-    if (videos.length > 0) detailTabs.push('video')
-
-    onSubmit({
-      id: form.id.trim() || undefined,
-      categoryId: form.categoryId,
-      tabId: form.tabId,
-      badge: form.badge.trim(),
-      year: form.year.trim(),
-      title: form.title.trim(),
-      subtitle: form.subtitle.trim(),
-      image: form.image.trim(),
-      description: form.description,
-      info: form.info,
-      images,
-      videos,
-      videoParts: item?.videoParts || [],
-      detailTabs,
-      isPublished: form.isPublished,
+  /**
+   * @param {string} categoryId
+   * @param {string} tabId
+   */
+  function openCreate(categoryId, tabId) {
+    const categoryItem =
+      categories.find(item => item.id === categoryId) || categories[0]
+    const tagId = tabId || categoryItem?.tags?.[0]?.id || ''
+    setForm({
+      ...EMPTY,
+      categoryId: categoryItem?.id || '',
+      tabId: tagId,
     })
   }
 
-  return (
-    <AdminModal
-      open={open}
-      onClose={onClose}
-      title={isNew ? 'Thêm hoạt động' : 'Sửa hoạt động'}
-      footer={
-        <>
-          <AdminButton variant="secondary" onClick={onClose}>
-            Huỷ
-          </AdminButton>
-          <AdminButton onClick={handleSave}>Lưu</AdminButton>
-        </>
+  /** @param {ActivityItem} item */
+  async function openEdit(item) {
+    const detail = await api(`/api/v1/activities/${item.id}/manage`)
+    setForm({
+      id: detail.id,
+      categoryId: detail.categoryId,
+      tabId: detail.tabId,
+      slug: detail.slug,
+      badge: detail.badge || '',
+      title: detail.title,
+      subtitle: detail.subtitle || '',
+      year: detail.year || '',
+      description: detail.description || '',
+      isPublished: detail.isPublished,
+      attrs: { ...detail.attrs },
+    })
+  }
+
+  async function save() {
+    if (!form) return
+    const body = {
+      categoryId: form.categoryId,
+      tabId: form.tabId,
+      slug: form.slug,
+      badge: form.badge,
+      title: form.title,
+      subtitle: form.subtitle,
+      year: form.year,
+      description: form.description,
+      isPublished: form.isPublished,
+      attrs: form.attrs,
+    }
+    try {
+      if (form.id) {
+        await api(`/api/v1/activities/${form.id}`, { method: 'PUT', body })
+      } else {
+        await api('/api/v1/activities', { method: 'POST', body })
       }
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        {isNew ? (
-          <AdminField label="ID (tuỳ chọn)" hint="Để trống sẽ tự tạo">
-            <input
-              className={adminInputClass()}
-              value={form.id}
-              onChange={e => setField('id', e.target.value)}
-              placeholder="sk-td-99"
-            />
-          </AdminField>
-        ) : (
-          <AdminField label="ID">
-            <input className={adminInputClass()} value={form.id} disabled />
-          </AdminField>
-        )}
+      setForm(null)
+      notify('Đã lưu hoạt động.')
+      await load()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
 
-        <AdminField label="Năm">
-          <input
-            className={adminInputClass()}
-            value={form.year}
-            onChange={e => setField('year', e.target.value)}
-            placeholder="2024"
-          />
-        </AdminField>
+  /** @param {ActivityItem} item */
+  async function remove(item) {
+    if (!window.confirm(`Xóa “${item.title}”?`)) return
+    try {
+      await api(`/api/v1/activities/${item.id}`, { method: 'DELETE' })
+      notify('Đã xóa hoạt động.')
+      await load()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
 
-        <AdminField label="Category">
-          <select
-            className={adminInputClass()}
-            value={form.categoryId}
-            onChange={e => handleCategoryChange(e.target.value)}
-          >
-            {ACTIVITY_CATEGORIES.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </AdminField>
+  const group = categories.find(item => item.id === categoryId)
+  const tag = group?.tags?.find(item => item.id === tagId)
+  const rows = items.filter(
+    item => item.categoryId === categoryId && item.tabId === tagId
+  )
 
-        <AdminField label="Tab">
-          <select
-            className={adminInputClass()}
-            value={form.tabId}
-            onChange={e => setField('tabId', e.target.value)}
-          >
-            {tabs.map(t => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </AdminField>
+  if (!tagId) {
+    const choices = categoryId ? group?.tags || [] : categories
+    const title = categoryId ? group?.label || 'Hoạt động' : 'Hoạt động'
+    const backHref = categoryId ? `${ROUTES.ADMIN}/activities` : ''
+    return (
+      <Stack spacing={2}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          {backHref ? (
+            <Button
+              component="a"
+              href={`#${backHref}`}
+              startIcon={<ArrowBackIcon />}
+            >
+              Quay lại
+            </Button>
+          ) : null}
+          <Typography variant="h5">{title}</Typography>
+        </Stack>
+        {error ? <Alert severity="error">{error}</Alert> : null}
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: 2,
+          }}
+        >
+          {choices.map(item => (
+            <Button
+              key={item.id}
+              component="a"
+              href={
+                categoryId
+                  ? `#${ROUTES.ADMIN}/activities/${categoryId}/${item.id}`
+                  : `#${ROUTES.ADMIN}/activities/${item.id}`
+              }
+              variant="outlined"
+              sx={{ minHeight: 88, fontSize: '1.15rem', py: 2 }}
+            >
+              {item.label}
+            </Button>
+          ))}
+        </Box>
+      </Stack>
+    )
+  }
 
-        <AdminField label="Tiêu đề" className="sm:col-span-2">
-          <input
-            className={adminInputClass()}
-            value={form.title}
-            onChange={e => setField('title', e.target.value)}
-          />
-        </AdminField>
+  return (
+    <Stack spacing={2}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <Button
+          component="a"
+          href={`#${ROUTES.ADMIN}/activities/${categoryId}`}
+          startIcon={<ArrowBackIcon />}
+        >
+          Quay lại
+        </Button>
+        <Typography variant="h5">
+          {group?.label || 'Hoạt động'}
+          {tag ? ` · ${tag.label}` : ''}
+        </Typography>
+      </Stack>
+      {error ? <Alert severity="error">{error}</Alert> : null}
+      <Paper variant="outlined" sx={{ p: 2 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ alignItems: 'center', mb: 1.5 }}
+        >
+          <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
+            {tag?.label || tagId}
+          </Typography>
+          <Button size="small" onClick={() => openCreate(categoryId, tagId)}>
+            Thêm
+          </Button>
+        </Stack>
+        <Stack spacing={1.5} divider={<Divider flexItem />}>
+          {rows.map(item => (
+            <Stack
+              key={item.id}
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={1}
+              sx={{ alignItems: { sm: 'center' } }}
+            >
+              <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                <Typography>{item.title}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {[item.year, item.isPublished ? 'Đã đăng' : 'Nháp']
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Typography>
+              </Box>
+              <Stack direction="row" spacing={1}>
+                <Button size="small" onClick={() => openEdit(item)}>
+                  Sửa
+                </Button>
+                <Button
+                  size="small"
+                  onClick={() => setMedia({ id: item.id, kind: 'image' })}
+                >
+                  Ảnh
+                </Button>
+                <Button
+                  size="small"
+                  onClick={() => setMedia({ id: item.id, kind: 'video' })}
+                >
+                  Video
+                </Button>
+                <Button size="small" color="error" onClick={() => remove(item)}>
+                  Xóa
+                </Button>
+              </Stack>
+            </Stack>
+          ))}
+        </Stack>
+        {rows.length === 0 ? (
+          <Typography variant="body2" color="text.secondary">
+            Chưa có hoạt động trong mục này.
+          </Typography>
+        ) : null}
+      </Paper>
 
-        <AdminField label="Badge">
-          <input
-            className={adminInputClass()}
-            value={form.badge}
-            onChange={e => setField('badge', e.target.value)}
-          />
-        </AdminField>
-
-        <AdminField label="Subtitle">
-          <input
-            className={adminInputClass()}
-            value={form.subtitle}
-            onChange={e => setField('subtitle', e.target.value)}
-            placeholder="vai diễn: …"
-          />
-        </AdminField>
-
-        <AdminField label="Poster / ảnh card (URL)" className="sm:col-span-2">
-          <input
-            className={adminInputClass()}
-            value={form.image}
-            onChange={e => setField('image', e.target.value)}
-            placeholder="https://…"
-          />
-        </AdminField>
-
-        <AdminField label="Mô tả" className="sm:col-span-2">
-          <textarea
-            className={adminInputClass('min-h-28')}
-            value={form.description}
-            onChange={e => setField('description', e.target.value)}
-          />
-        </AdminField>
-
-        <div className="sm:col-span-2">
-          <p className="mb-2 font-body text-xs font-semibold uppercase tracking-wide text-brand-home1">
-            Chi tiết InfoPanel
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {infoFields.map(field => (
-              <AdminField key={field.key} label={field.label}>
-                <input
-                  className={adminInputClass()}
-                  value={form.info[field.key] || ''}
-                  onChange={e => setInfo(field.key, e.target.value)}
+      <Dialog
+        open={Boolean(form)}
+        onClose={() => setForm(null)}
+        fullWidth
+        maxWidth="md"
+      >
+        <DialogTitle>
+          {form?.id ? 'Sửa hoạt động' : 'Thêm hoạt động'}
+        </DialogTitle>
+        <DialogContent>
+          <Stack spacing={2.5} sx={{ mt: 1 }}>
+            <Stack spacing={2}>
+              <Typography variant="subtitle2">Nhóm và tag</Typography>
+              <TextField
+                select
+                label="Nhóm"
+                value={form?.categoryId || ''}
+                onChange={event => {
+                  const value = event.target.value
+                  const next = categories.find(item => item.id === value)
+                  setForm(current =>
+                    current
+                      ? {
+                          ...current,
+                          categoryId: value,
+                          tabId: next?.tags?.[0]?.id || '',
+                          attrs: {},
+                        }
+                      : current
+                  )
+                }}
+              >
+                {categories.map(item => (
+                  <MenuItem key={item.id} value={item.id}>
+                    {item.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                select
+                label="Tag"
+                value={form?.tabId || ''}
+                onChange={event =>
+                  patchForm({ tabId: event.target.value, attrs: {} })
+                }
+              >
+                {tags.map(item => (
+                  <MenuItem key={item.id} value={item.id}>
+                    {item.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Stack>
+            <Divider />
+            <Stack spacing={2}>
+              <Typography variant="subtitle2">Thông tin chung</Typography>
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                  gap: 2,
+                }}
+              >
+                <TextField
+                  label="Tiêu đề"
+                  value={form?.title || ''}
+                  onChange={event => patchForm({ title: event.target.value })}
                 />
-              </AdminField>
-            ))}
-          </div>
-        </div>
+                <TextField
+                  label="Slug"
+                  value={form?.slug || ''}
+                  onChange={event => patchForm({ slug: event.target.value })}
+                />
+                <TextField
+                  label="Phụ đề"
+                  value={form?.subtitle || ''}
+                  onChange={event =>
+                    patchForm({ subtitle: event.target.value })
+                  }
+                />
+                <TextField
+                  label="Huy hiệu"
+                  value={form?.badge || ''}
+                  onChange={event => patchForm({ badge: event.target.value })}
+                />
+                <TextField
+                  label="Năm"
+                  value={form?.year || ''}
+                  onChange={event => patchForm({ year: event.target.value })}
+                />
+              </Box>
+              <TextField
+                label="Mô tả"
+                multiline
+                minRows={3}
+                value={form?.description || ''}
+                onChange={event =>
+                  patchForm({ description: event.target.value })
+                }
+              />
+            </Stack>
+            <Divider />
+            <Stack spacing={2}>
+              <Typography variant="subtitle2">
+                Thuộc tính{' '}
+                {tags.find(item => item.id === form?.tabId)?.label || ''}
+              </Typography>
+              {fields.length === 0 ? (
+                <Typography variant="body2" color="text.secondary">
+                  Tag này không có thuộc tính riêng.
+                </Typography>
+              ) : (
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                    gap: 2,
+                  }}
+                >
+                  {fields.map(field => (
+                    <TextField
+                      key={field.key}
+                      label={field.label}
+                      value={form?.attrs?.[field.key] || ''}
+                      onChange={event => {
+                        const value = event.target.value
+                        setForm(current =>
+                          current
+                            ? {
+                                ...current,
+                                attrs: { ...current.attrs, [field.key]: value },
+                              }
+                            : current
+                        )
+                      }}
+                    />
+                  ))}
+                </Box>
+              )}
+            </Stack>
+            <Stack direction="row" sx={{ alignItems: 'center' }}>
+              <Typography>Xuất bản</Typography>
+              <Switch
+                checked={Boolean(form?.isPublished)}
+                onChange={event =>
+                  patchForm({ isPublished: event.target.checked })
+                }
+              />
+            </Stack>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setForm(null)}>Hủy</Button>
+          <Button variant="contained" onClick={save}>
+            Lưu
+          </Button>
+        </DialogActions>
+      </Dialog>
 
-        <AdminField
-          label="Gallery ảnh (mỗi URL 1 dòng)"
-          className="sm:col-span-2"
-        >
-          <textarea
-            className={adminInputClass('min-h-24 font-mono text-xs')}
-            value={form.imagesText}
-            onChange={e => setField('imagesText', e.target.value)}
-          />
-        </AdminField>
-
-        <AdminField
-          label="Videos (mỗi dòng: Tiêu đề|URL)"
-          className="sm:col-span-2"
-          hint="Có video sẽ bật tab Video trên detail"
-        >
-          <textarea
-            className={adminInputClass('min-h-24 font-mono text-xs')}
-            value={form.videosText}
-            onChange={e => setField('videosText', e.target.value)}
-          />
-        </AdminField>
-
-        <label className="flex items-center gap-2 sm:col-span-2">
-          <input
-            type="checkbox"
-            checked={form.isPublished}
-            onChange={e => setField('isPublished', e.target.checked)}
-          />
-          <span className="font-body text-sm font-semibold">
-            Đã publish (hiện trên site guest)
-          </span>
-        </label>
-      </div>
-
-      {error ? (
-        <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
-    </AdminModal>
+      <ActivityImages
+        activityId={media?.kind === 'image' ? media.id : null}
+        onClose={() => setMedia(null)}
+        onError={setError}
+        onSaved={notify}
+      />
+      <ActivityVideos
+        activityId={media?.kind === 'video' ? media.id : null}
+        onClose={() => setMedia(null)}
+        onError={setError}
+        onSaved={notify}
+      />
+    </Stack>
   )
 }
 
-export function AdminActivities() {
-  const items = /** @type {any[]} */ (useAdminStore('activities'))
-  const [query, setQuery] = useState('')
-  const [categoryFilter, setCategoryFilter] = useState('')
-  const [editing, setEditing] = useState(/** @type {any | null} */ (null))
-  const [isNew, setIsNew] = useState(false)
+/** @param {Array<{ sortOrder?: number }> | null | undefined} rows */
+function nextOrder(rows) {
+  if (!rows?.length) return 1
+  return (
+    rows.reduce((max, row) => Math.max(max, Number(row.sortOrder) || 0), 0) + 1
+  )
+}
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return items.filter(item => {
-      if (categoryFilter && item.categoryId !== categoryFilter) return false
-      if (!q) return true
-      return (
-        item.title?.toLowerCase().includes(q) ||
-        item.id?.toLowerCase().includes(q) ||
-        item.badge?.toLowerCase().includes(q)
-      )
+/**
+ * @param {string} label
+ * @param {Set<string>} taken
+ */
+function codeFromLabel(label, taken) {
+  const base = label
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64)
+  let code = base || 'phan'
+  let n = 2
+  while (taken.has(code)) {
+    const suffix = `-${n}`
+    code = `${(base || 'phan').slice(0, 64 - suffix.length)}${suffix}`
+    n += 1
+  }
+  return code
+}
+
+/**
+ * @param {{
+ *   activityId: string | null,
+ *   onClose: () => void,
+ *   onError: (message: string) => void,
+ *   onSaved: (message: string) => void,
+ * }} props
+ */
+function ActivityImages({ activityId, onClose, onError, onSaved }) {
+  const [images, setImages] = useState(/** @type {GalleryImage[]} */ ([]))
+  const [posters, setPosters] = useState({ portrait: '', landscape: '' })
+
+  async function load() {
+    if (!activityId) return
+    const [gallery, detail] = await Promise.all([
+      api(`/api/v1/activities/${activityId}/images/manage`),
+      api(`/api/v1/activities/${activityId}/manage`),
+    ])
+    setImages(Array.isArray(gallery) ? gallery : [])
+    setPosters({
+      portrait: detail.imagePortrait || '',
+      landscape: detail.imageLandscape || '',
     })
-  }, [items, query, categoryFilter])
+  }
 
-  function openCreate() {
-    setIsNew(true)
-    setEditing({})
+  useEffect(() => {
+    if (!activityId) return
+    let cancelled = false
+    Promise.all([
+      api(`/api/v1/activities/${activityId}/images/manage`),
+      api(`/api/v1/activities/${activityId}/manage`),
+    ])
+      .then(([gallery, detail]) => {
+        if (cancelled) return
+        setImages(Array.isArray(gallery) ? gallery : [])
+        setPosters({
+          portrait: detail.imagePortrait || '',
+          landscape: detail.imageLandscape || '',
+        })
+      })
+      .catch(err => {
+        if (!cancelled) onError(errorMessage(err))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [activityId, onError])
+
+  /**
+   * @param {string} path
+   * @param {File} file
+   * @param {Record<string, string>} [extra]
+   */
+  async function upload(path, file, extra) {
+    const form = new FormData()
+    form.append('file', file)
+    Object.entries(extra || {}).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') form.append(key, value)
+    })
+    await api(path, { method: 'POST', form })
+    await load()
   }
 
   /**
-   * @param {object} item
+   * @param {string} label
+   * @param {(file: File) => void} onFile
    */
-  function openEdit(item) {
-    setIsNew(false)
-    setEditing(item)
+  function fileButton(label, onFile) {
+    return (
+      <Button component="label" size="small">
+        {label}
+        <input
+          hidden
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={event => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) onFile(file)
+          }}
+        />
+      </Button>
+    )
   }
 
-  /**
-   * @param {object} payload
-   */
-  function handleSubmit(payload) {
+  if (!activityId) return null
+
+  const posterRows = [
+    { kind: 'portrait', label: 'Poster dọc', src: posters.portrait },
+    { kind: 'landscape', label: 'Poster ngang', src: posters.landscape },
+  ]
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="md">
+      <DialogTitle>Ảnh</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ mt: 1 }}>
+          {posterRows.map(row => (
+            <Stack
+              key={row.kind}
+              direction="row"
+              spacing={1}
+              sx={{ alignItems: 'center' }}
+            >
+              <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                <Typography>{row.label}</Typography>
+                <Typography variant="body2" color="text.secondary" noWrap>
+                  {row.src || 'Chưa có ảnh'}
+                </Typography>
+              </Box>
+              {fileButton(row.src ? 'Đổi' : 'Thêm', file =>
+                upload(`/api/v1/activities/${activityId}/poster`, file, {
+                  kind: row.kind,
+                })
+                  .then(() => onSaved('Đã lưu poster.'))
+                  .catch(err => onError(errorMessage(err)))
+              )}
+            </Stack>
+          ))}
+          <Divider />
+          <Stack direction="row" sx={{ alignItems: 'center' }}>
+            <Typography variant="subtitle2" sx={{ flexGrow: 1 }}>
+              Ảnh gallery
+            </Typography>
+            {fileButton('Thêm ảnh', file =>
+              upload(`/api/v1/activities/${activityId}/images`, file, {
+                sortOrder: String(nextOrder(images)),
+              })
+                .then(() => onSaved('Đã thêm ảnh.'))
+                .catch(err => onError(errorMessage(err)))
+            )}
+          </Stack>
+          {images.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">
+              Chưa có ảnh gallery.
+            </Typography>
+          ) : (
+            images.map(image => (
+              <Stack
+                key={image.id}
+                direction="row"
+                spacing={1}
+                sx={{ alignItems: 'center' }}
+              >
+                <Typography sx={{ flexGrow: 1 }} noWrap>
+                  {image.alt || image.src}
+                </Typography>
+                <Button
+                  size="small"
+                  color="error"
+                  onClick={() =>
+                    api(`/api/v1/activities/${activityId}/images/${image.id}`, {
+                      method: 'DELETE',
+                    })
+                      .then(load)
+                      .then(() => onSaved('Đã xóa ảnh.'))
+                      .catch(err => onError(errorMessage(err)))
+                  }
+                >
+                  Xóa
+                </Button>
+              </Stack>
+            ))
+          )}
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Đóng</Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+/**
+ * @param {{
+ *   activityId: string | null,
+ *   onClose: () => void,
+ *   onError: (message: string) => void,
+ *   onSaved: (message: string) => void,
+ * }} props
+ */
+function ActivityVideos({ activityId, onClose, onError, onSaved }) {
+  const [section, setSection] = useState(
+    /** @type {VideoSection | null} */ (null)
+  )
+  const [show, setShow] = useState(false)
+  const [mode, setMode] = useState(/** @type {VideoMode | null} */ (null))
+  const [partName, setPartName] = useState('')
+  const [video, setVideo] = useState({
+    title: '',
+    url: '',
+    episode: '',
+    partId: '',
+  })
+
+  async function load() {
+    if (!activityId) return
+    const data = await api(`/api/v1/activities/${activityId}/videos/manage`)
+    setSection(data)
+    return data
+  }
+
+  useEffect(() => {
+    if (!activityId) return
+    let cancelled = false
+    api(`/api/v1/activities/${activityId}/videos/manage`)
+      .then(data => {
+        if (cancelled) return
+        setSection(data)
+        setShow(Boolean(data?.hasVideo))
+        setMode(null)
+      })
+      .catch(err => {
+        if (!cancelled) onError(errorMessage(err))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [activityId, onError])
+
+  /** @param {string | undefined} exceptId */
+  function takenCodes(exceptId) {
+    return new Set(
+      (section?.parts || [])
+        .filter(item => item.id !== exceptId)
+        .map(item => item.code)
+    )
+  }
+
+  /** @param {import('react').FormEvent<HTMLFormElement>} event */
+  async function savePart(event) {
+    event.preventDefault()
+    const label = partName.trim()
+    const editing = mode && mode.type === 'part-edit' ? mode : null
+    const code = codeFromLabel(label, takenCodes(editing?.item.id))
     try {
-      if (isNew) {
-        createAdminActivity(payload)
-      } else if (editing?.id) {
-        updateAdminActivity(editing.id, payload)
+      if (editing) {
+        await api(
+          `/api/v1/activities/${activityId}/videos/parts/${editing.item.id}`,
+          {
+            method: 'PUT',
+            body: { label, code },
+          }
+        )
+        onSaved('Đã sửa phần.')
+      } else {
+        await api(`/api/v1/activities/${activityId}/videos/parts`, {
+          method: 'POST',
+          body: { label, code, sortOrder: nextOrder(section?.parts) },
+        })
+        onSaved('Đã thêm phần.')
       }
-      setEditing(null)
+      setMode(null)
+      setPartName('')
+      await load()
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'Lỗi lưu hoạt động')
+      onError(errorMessage(err))
     }
   }
 
-  /**
-   * @param {object} item
-   */
-  function handleDelete(item) {
-    if (!window.confirm(`Xoá hoạt động “${item.title}”?`)) return
-    deleteAdminActivity(item.id)
+  /** @param {import('react').FormEvent<HTMLFormElement>} event */
+  async function saveVideo(event) {
+    event.preventDefault()
+    const editing = mode && mode.type === 'video-edit' ? mode : null
+    const body = {
+      title: video.title.trim(),
+      url: video.url.trim(),
+      episode: video.episode === '' ? null : Number(video.episode),
+      partId: video.partId || null,
+    }
+    try {
+      if (editing) {
+        await api(
+          `/api/v1/activities/${activityId}/videos/${editing.item.id}`,
+          {
+            method: 'PUT',
+            body,
+          }
+        )
+        onSaved('Đã sửa video.')
+      } else {
+        await api(`/api/v1/activities/${activityId}/videos`, {
+          method: 'POST',
+          body: { ...body, sortOrder: nextOrder(section?.videos) },
+        })
+        onSaved('Đã thêm video.')
+      }
+      setMode(null)
+      setVideo({ title: '', url: '', episode: '', partId: '' })
+      await load()
+    } catch (err) {
+      onError(errorMessage(err))
+    }
   }
 
+  /** @param {VideoPart} item */
+  function openPartEdit(item) {
+    setMode({ type: 'part-edit', item })
+    setPartName(item.label)
+  }
+
+  /** @param {ActivityVideo} item */
+  function openVideoEdit(item) {
+    setMode({ type: 'video-edit', item })
+    setVideo({
+      title: item.title || '',
+      url: item.url || '',
+      episode: item.episode == null ? '' : String(item.episode),
+      partId: item.partId || '',
+    })
+  }
+
+  if (!activityId) return null
+
+  const partForm = mode?.type === 'part-add' || mode?.type === 'part-edit'
+  const videoForm = mode?.type === 'video-add' || mode?.type === 'video-edit'
+
   return (
-    <section>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-display text-3xl italic text-brand-home1">
-            Hoạt động
-          </h2>
-          <p className="mt-1 font-body text-sm text-brand-textheader/55">
-            Thêm / sửa / xoá card &amp; chi tiết (info, ảnh, video) —{' '}
-            {items.length} mục
-          </p>
-        </div>
-        <AdminButton onClick={openCreate}>+ Thêm hoạt động</AdminButton>
-      </div>
-
-      <div className="mb-4 flex flex-wrap gap-2">
-        <input
-          className={adminInputClass('max-w-xs')}
-          placeholder="Tìm tiêu đề / ID…"
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-        />
-        <select
-          className={adminInputClass('max-w-[12rem]')}
-          value={categoryFilter}
-          onChange={e => setCategoryFilter(e.target.value)}
-        >
-          <option value="">Tất cả category</option>
-          {ACTIVITY_CATEGORIES.map(c => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="overflow-hidden rounded-2xl border border-brand-home1/10 bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left font-body text-sm">
-            <thead className="bg-brand-home1/5 text-xs uppercase tracking-wide text-brand-textheader/55">
-              <tr>
-                <th className="px-4 py-3">Năm</th>
-                <th className="px-4 py-3">Tiêu đề</th>
-                <th className="px-4 py-3">Category</th>
-                <th className="px-4 py-3">Badge</th>
-                <th className="px-4 py-3">TT</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map(item => (
-                <tr
-                  key={item.id}
-                  className="border-t border-brand-home1/8 hover:bg-brand-soft/80"
+    <Dialog open onClose={onClose} fullWidth maxWidth="md">
+      <DialogTitle>Video</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ mt: 1 }}>
+          <Stack direction="row" sx={{ alignItems: 'center' }}>
+            <Typography sx={{ flexGrow: 1 }}>Hiện video</Typography>
+            <Switch
+              checked={show}
+              onChange={event => setShow(event.target.checked)}
+            />
+          </Stack>
+          {show ? (
+            <>
+              <Stack direction="row" sx={{ alignItems: 'center' }}>
+                <Typography variant="subtitle2" sx={{ flexGrow: 1 }}>
+                  Danh sách phần
+                </Typography>
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setMode({ type: 'part-add' })
+                    setPartName('')
+                  }}
                 >
-                  <td className="px-4 py-3 whitespace-nowrap">{item.year}</td>
-                  <td className="px-4 py-3">
-                    <div className="font-semibold text-brand-textheader">
-                      {item.title}
-                    </div>
-                    <div className="text-xs text-brand-textheader/45">
-                      {item.id}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {item.categoryId}/{item.tabId}
-                  </td>
-                  <td className="px-4 py-3">{item.badge}</td>
-                  <td className="px-4 py-3">
-                    {item.isPublished !== false ? (
-                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                        Public
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
-                        Nháp
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
-                      <AdminButton
-                        variant="secondary"
-                        className="px-3 py-1.5 text-xs"
-                        onClick={() => openEdit(item)}
-                      >
-                        Sửa
-                      </AdminButton>
-                      <AdminButton
-                        variant="danger"
-                        className="px-3 py-1.5 text-xs"
-                        onClick={() => handleDelete(item)}
-                      >
-                        Xoá
-                      </AdminButton>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-4 py-10 text-center text-brand-textheader/45"
+                  Thêm phần
+                </Button>
+              </Stack>
+              {(section?.parts || []).length === 0 ? (
+                <Typography variant="body2" color="text.secondary">
+                  Chưa có phần.
+                </Typography>
+              ) : (
+                (section?.parts || []).map(item => (
+                  <Stack
+                    key={item.id}
+                    direction="row"
+                    spacing={1}
+                    sx={{ alignItems: 'center' }}
                   >
-                    Không có hoạt động nào.
-                  </td>
-                </tr>
+                    <Typography sx={{ flexGrow: 1 }}>{item.label}</Typography>
+                    <Button size="small" onClick={() => openPartEdit(item)}>
+                      Sửa
+                    </Button>
+                    <Button
+                      size="small"
+                      color="error"
+                      onClick={() =>
+                        api(
+                          `/api/v1/activities/${activityId}/videos/parts/${item.id}`,
+                          {
+                            method: 'DELETE',
+                          }
+                        )
+                          .then(load)
+                          .then(() => onSaved('Đã xóa phần.'))
+                          .catch(err => onError(errorMessage(err)))
+                      }
+                    >
+                      Xóa
+                    </Button>
+                  </Stack>
+                ))
+              )}
+              {partForm ? (
+                <Stack
+                  component="form"
+                  direction={{ xs: 'column', sm: 'row' }}
+                  spacing={1}
+                  onSubmit={savePart}
+                >
+                  <TextField
+                    size="small"
+                    label="Tên phần"
+                    value={partName}
+                    onChange={event => setPartName(event.target.value)}
+                    helperText="Mã phần tạo tự động từ tên."
+                    required
+                  />
+                  <Button type="submit" variant="contained">
+                    Lưu phần
+                  </Button>
+                  <Button onClick={() => setMode(null)}>Hủy</Button>
+                </Stack>
               ) : null}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <ActivityFormModal
-        open={editing !== null}
-        item={editing}
-        isNew={isNew}
-        onClose={() => setEditing(null)}
-        onSubmit={handleSubmit}
-      />
-    </section>
+              <Divider />
+              <Stack direction="row" sx={{ alignItems: 'center' }}>
+                <Typography variant="subtitle2" sx={{ flexGrow: 1 }}>
+                  Danh sách video
+                </Typography>
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setMode({ type: 'video-add' })
+                    setVideo({ title: '', url: '', episode: '', partId: '' })
+                  }}
+                >
+                  Thêm video
+                </Button>
+              </Stack>
+              {(section?.videos || []).length === 0 ? (
+                <Typography variant="body2" color="text.secondary">
+                  Chưa có video.
+                </Typography>
+              ) : (
+                (section?.videos || []).map(item => (
+                  <Stack
+                    key={item.id}
+                    direction="row"
+                    spacing={1}
+                    sx={{ alignItems: 'center' }}
+                  >
+                    <Typography sx={{ flexGrow: 1 }} noWrap>
+                      {item.title}
+                    </Typography>
+                    <Button size="small" onClick={() => openVideoEdit(item)}>
+                      Sửa
+                    </Button>
+                    <Button component="label" size="small">
+                      Ảnh riêng
+                      <input
+                        hidden
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={event => {
+                          const file = event.target.files?.[0]
+                          event.target.value = ''
+                          if (!file) return
+                          const form = new FormData()
+                          form.append('file', file)
+                          api(
+                            `/api/v1/activities/${activityId}/videos/${item.id}/thumbnail`,
+                            {
+                              method: item.thumbnailUrl ? 'PUT' : 'POST',
+                              form,
+                            }
+                          )
+                            .then(load)
+                            .then(() => onSaved('Đã đổi ảnh video.'))
+                            .catch(err => onError(errorMessage(err)))
+                        }}
+                      />
+                    </Button>
+                    <Button
+                      size="small"
+                      color="error"
+                      onClick={() =>
+                        api(
+                          `/api/v1/activities/${activityId}/videos/${item.id}`,
+                          {
+                            method: 'DELETE',
+                          }
+                        )
+                          .then(load)
+                          .then(() => onSaved('Đã xóa video.'))
+                          .catch(err => onError(errorMessage(err)))
+                      }
+                    >
+                      Xóa
+                    </Button>
+                  </Stack>
+                ))
+              )}
+              {videoForm ? (
+                <Stack component="form" spacing={1} onSubmit={saveVideo}>
+                  <TextField
+                    size="small"
+                    label="Tên video"
+                    value={video.title}
+                    onChange={event =>
+                      setVideo({ ...video, title: event.target.value })
+                    }
+                    required
+                  />
+                  <TextField
+                    size="small"
+                    label="Link video"
+                    value={video.url}
+                    onChange={event =>
+                      setVideo({ ...video, url: event.target.value })
+                    }
+                    required
+                  />
+                  <TextField
+                    size="small"
+                    label="Tập"
+                    type="number"
+                    value={video.episode}
+                    onChange={event =>
+                      setVideo({ ...video, episode: event.target.value })
+                    }
+                  />
+                  <TextField
+                    select
+                    size="small"
+                    label="Phần"
+                    value={video.partId}
+                    onChange={event =>
+                      setVideo({ ...video, partId: event.target.value })
+                    }
+                  >
+                    <MenuItem value="">Không chia phần</MenuItem>
+                    {(section?.parts || []).map(item => (
+                      <MenuItem key={item.id} value={item.id}>
+                        {item.label}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                  <Stack direction="row" spacing={1}>
+                    <Button type="submit" variant="contained">
+                      Lưu video
+                    </Button>
+                    <Button onClick={() => setMode(null)}>Hủy</Button>
+                  </Stack>
+                </Stack>
+              ) : null}
+            </>
+          ) : null}
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Đóng</Button>
+      </DialogActions>
+    </Dialog>
   )
 }

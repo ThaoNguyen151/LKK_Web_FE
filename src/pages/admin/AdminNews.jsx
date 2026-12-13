@@ -1,292 +1,296 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
-  createAdminNews,
-  deleteAdminNews,
-  updateAdminNews,
-} from '@services/admin'
-import { useAdminStore } from '@hooks/useAdminStore'
-import { AdminButton, AdminField, AdminModal, adminInputClass } from './AdminUi'
+  Alert,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  Stack,
+  Switch,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material'
+import { api } from '@services/admin/api'
+import { useNotify } from './notify'
 
 /**
- * @param {object | null} item
+ * @typedef {{
+ *   id: string,
+ *   title: string,
+ *   source: string,
+ *   date: string,
+ *   href?: string | null,
+ *   imageSrc?: string | null,
+ *   isPublished: boolean,
+ *   sortOrder: number,
+ * }} NewsItem
+ * @typedef {{
+ *   id?: string,
+ *   title: string,
+ *   source: string,
+ *   date: string,
+ *   href: string,
+ *   imageSrc: string,
+ *   isPublished: boolean,
+ *   sortOrder: number | string,
+ * }} NewsForm
  */
-function emptyForm(item) {
-  return {
-    source: item?.source || '',
-    title: item?.title || '',
-    date: item?.date || '',
-    href: item?.href || '#',
-    imageSrc: item?.imageSrc || '',
-    isPublished: item?.isPublished !== false,
-  }
+
+/** @param {unknown} err */
+function errorMessage(err) {
+  return err instanceof Error ? err.message : 'Có lỗi xảy ra.'
 }
 
-/**
- * @param {object} props
- * @param {boolean} props.open
- * @param {object | null} props.item
- * @param {boolean} props.isNew
- * @param {() => void} props.onClose
- * @param {(payload: object) => void} props.onSubmit
- */
-function NewsFormModal({ open, item, isNew, onClose, onSubmit }) {
-  const formKey = `${open}-${item?.id ?? 'new'}`
-  const [prevKey, setPrevKey] = useState(formKey)
-  const [form, setForm] = useState(() => emptyForm(item))
-  const [error, setError] = useState('')
-
-  if (prevKey !== formKey) {
-    setPrevKey(formKey)
-    setForm(emptyForm(item))
-    setError('')
-  }
-
-  /**
-   * @param {string} key
-   * @param {string | boolean} value
-   */
-  function setField(key, value) {
-    setForm(prev => ({ ...prev, [key]: value }))
-  }
-
-  function handleSave() {
-    if (!form.title.trim() || !form.source.trim() || !form.date.trim()) {
-      setError('Nhập đủ nguồn, tiêu đề và ngày.')
-      return
-    }
-    onSubmit({
-      source: form.source.trim(),
-      title: form.title.trim(),
-      date: form.date.trim(),
-      href: form.href.trim() || '#',
-      imageSrc: form.imageSrc.trim(),
-      isPublished: form.isPublished,
-    })
-  }
-
-  return (
-    <AdminModal
-      open={open}
-      onClose={onClose}
-      title={isNew ? 'Thêm tin tức' : 'Sửa tin tức'}
-      footer={
-        <>
-          <AdminButton variant="secondary" onClick={onClose}>
-            Huỷ
-          </AdminButton>
-          <AdminButton onClick={handleSave}>Lưu</AdminButton>
-        </>
-      }
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <AdminField label="Nguồn báo">
-          <input
-            className={adminInputClass()}
-            value={form.source}
-            onChange={e => setField('source', e.target.value)}
-            placeholder="NGƯỜI LAO ĐỘNG"
-          />
-        </AdminField>
-        <AdminField label="Ngày (DD/MM/YYYY)">
-          <input
-            className={adminInputClass()}
-            value={form.date}
-            onChange={e => setField('date', e.target.value)}
-            placeholder="12/02/2026"
-          />
-        </AdminField>
-        <AdminField label="Tiêu đề" className="sm:col-span-2">
-          <input
-            className={adminInputClass()}
-            value={form.title}
-            onChange={e => setField('title', e.target.value)}
-          />
-        </AdminField>
-        <AdminField label="Link bài gốc" className="sm:col-span-2">
-          <input
-            className={adminInputClass()}
-            value={form.href}
-            onChange={e => setField('href', e.target.value)}
-            placeholder="https://… hoặc #"
-          />
-        </AdminField>
-        <AdminField label="Ảnh thumbnail (URL)" className="sm:col-span-2">
-          <input
-            className={adminInputClass()}
-            value={form.imageSrc}
-            onChange={e => setField('imageSrc', e.target.value)}
-          />
-        </AdminField>
-        <label className="flex items-center gap-2 sm:col-span-2">
-          <input
-            type="checkbox"
-            checked={form.isPublished}
-            onChange={e => setField('isPublished', e.target.checked)}
-          />
-          <span className="font-body text-sm font-semibold">Đã publish</span>
-        </label>
-      </div>
-      {error ? (
-        <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
-    </AdminModal>
-  )
+const EMPTY = {
+  title: '',
+  source: '',
+  date: '',
+  href: '',
+  imageSrc: '',
+  isPublished: false,
+  sortOrder: 0,
 }
 
 export function AdminNews() {
-  const items = /** @type {any[]} */ (useAdminStore('news'))
+  const notify = useNotify()
+  const [items, setItems] = useState(/** @type {NewsItem[]} */ ([]))
   const [query, setQuery] = useState('')
-  const [editing, setEditing] = useState(/** @type {any | null} */ (null))
-  const [isNew, setIsNew] = useState(false)
+  const [publishFilter, setPublishFilter] = useState('all')
+  const [error, setError] = useState('')
+  const [form, setForm] = useState(/** @type {NewsForm | null} */ (null))
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return items
-    return items.filter(
-      item =>
-        item.title?.toLowerCase().includes(q) ||
-        item.source?.toLowerCase().includes(q) ||
-        item.id?.toLowerCase().includes(q)
-    )
-  }, [items, query])
-
-  function openCreate() {
-    setIsNew(true)
-    setEditing({})
+  /** @param {Partial<NewsForm>} patch */
+  function patchForm(patch) {
+    setForm(current => (current ? { ...current, ...patch } : current))
   }
 
-  /**
-   * @param {object} item
-   */
-  function openEdit(item) {
-    setIsNew(false)
-    setEditing(item)
-  }
-
-  /**
-   * @param {object} payload
-   */
-  function handleSubmit(payload) {
+  /** @param {string} [search] */
+  async function load(search = query) {
+    setError('')
     try {
-      if (isNew) createAdminNews(payload)
-      else if (editing?.id) updateAdminNews(editing.id, payload)
-      setEditing(null)
+      const data = await api(
+        `/api/v1/news/manage?query=${encodeURIComponent(search)}`
+      )
+      setItems(data)
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'Lỗi lưu tin')
+      setError(errorMessage(err))
     }
   }
 
-  /**
-   * @param {object} item
-   */
-  function handleDelete(item) {
-    if (!window.confirm(`Xoá tin “${item.title}”?`)) return
-    deleteAdminNews(item.id)
+  useEffect(() => {
+    let cancelled = false
+    api('/api/v1/news/manage?query=')
+      .then(data => {
+        if (!cancelled) setItems(data)
+      })
+      .catch(err => {
+        if (!cancelled) setError(errorMessage(err))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  /** @param {NewsItem | null} item */
+  function edit(item) {
+    setForm(
+      item
+        ? {
+            id: item.id,
+            title: item.title,
+            source: item.source,
+            date: item.date,
+            href: item.href || '',
+            imageSrc: item.imageSrc || '',
+            isPublished: item.isPublished,
+            sortOrder: item.sortOrder,
+          }
+        : { ...EMPTY }
+    )
+  }
+
+  async function save() {
+    if (!form) return
+    const body = {
+      title: form.title,
+      source: form.source,
+      date: form.date,
+      href: form.href || null,
+      imageSrc: form.imageSrc || null,
+      isPublished: form.isPublished,
+      sortOrder: Number(form.sortOrder) || 0,
+    }
+    try {
+      if (form.id) {
+        await api(`/api/v1/news/${form.id}`, { method: 'PUT', body })
+      } else {
+        await api('/api/v1/news', { method: 'POST', body })
+      }
+      setForm(null)
+      notify('Đã lưu tin.')
+      await load()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  /** @param {NewsItem} item */
+  async function remove(item) {
+    if (!window.confirm(`Xóa tin “${item.title}”?`)) return
+    try {
+      await api(`/api/v1/news/${item.id}`, { method: 'DELETE' })
+      notify('Đã xóa tin.')
+      await load()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  async function refresh() {
+    try {
+      const result = await api('/api/v1/news/refresh', { method: 'POST' })
+      notify(result.message || 'Đã làm mới tin.')
+      await load()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
   }
 
   return (
-    <section>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-display text-3xl italic text-brand-home1">
-            Tin tức
-          </h2>
-          <p className="mt-1 font-body text-sm text-brand-textheader/55">
-            Thêm / sửa / xoá bài — {items.length} mục
-          </p>
-        </div>
-        <AdminButton onClick={openCreate}>+ Thêm tin</AdminButton>
-      </div>
-
-      <input
-        className={adminInputClass('mb-4 max-w-xs')}
-        placeholder="Tìm tiêu đề / nguồn…"
-        value={query}
-        onChange={e => setQuery(e.target.value)}
-      />
-
-      <div className="overflow-hidden rounded-2xl border border-brand-home1/10 bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left font-body text-sm">
-            <thead className="bg-brand-home1/5 text-xs uppercase tracking-wide text-brand-textheader/55">
-              <tr>
-                <th className="px-4 py-3">Ngày</th>
-                <th className="px-4 py-3">Nguồn</th>
-                <th className="px-4 py-3">Tiêu đề</th>
-                <th className="px-4 py-3">TT</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map(item => (
-                <tr
-                  key={item.id}
-                  className="border-t border-brand-home1/8 hover:bg-brand-soft/80"
-                >
-                  <td className="px-4 py-3 whitespace-nowrap">{item.date}</td>
-                  <td className="px-4 py-3 whitespace-nowrap text-xs font-semibold text-brand-home1">
-                    {item.source}
-                  </td>
-                  <td className="max-w-md px-4 py-3">
-                    <div className="line-clamp-2 font-semibold">
-                      {item.title}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    {item.isPublished !== false ? (
-                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                        Public
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
-                        Nháp
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
-                      <AdminButton
-                        variant="secondary"
-                        className="px-3 py-1.5 text-xs"
-                        onClick={() => openEdit(item)}
-                      >
-                        Sửa
-                      </AdminButton>
-                      <AdminButton
-                        variant="danger"
-                        className="px-3 py-1.5 text-xs"
-                        onClick={() => handleDelete(item)}
-                      >
-                        Xoá
-                      </AdminButton>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="px-4 py-10 text-center text-brand-textheader/45"
+    <Stack spacing={2}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <Typography variant="h5" sx={{ flexGrow: 1 }}>
+          Tin tức
+        </Typography>
+        <Button variant="outlined" onClick={refresh}>
+          Kéo tin mới
+        </Button>
+        <Button variant="contained" onClick={() => edit(null)}>
+          Thêm tin
+        </Button>
+      </Stack>
+      <Stack direction="row" spacing={1}>
+        <TextField
+          size="small"
+          label="Tìm kiếm"
+          value={query}
+          onChange={event => setQuery(event.target.value)}
+        />
+        <Button onClick={() => load(query)}>Tìm</Button>
+        <TextField
+          select
+          size="small"
+          label="Xuất bản"
+          value={publishFilter}
+          onChange={event => setPublishFilter(event.target.value)}
+          sx={{ minWidth: 180 }}
+        >
+          <MenuItem value="all">Tất cả</MenuItem>
+          <MenuItem value="published">Đã xuất bản</MenuItem>
+          <MenuItem value="draft">Chưa xuất bản</MenuItem>
+        </TextField>
+      </Stack>
+      {error ? <Alert severity="error">{error}</Alert> : null}
+      <Table size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell>Tiêu đề</TableCell>
+            <TableCell>Nguồn</TableCell>
+            <TableCell>Ngày</TableCell>
+            <TableCell>Xuất bản</TableCell>
+            <TableCell />
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {items
+            .filter(item => {
+              if (publishFilter === 'published') return item.isPublished
+              if (publishFilter === 'draft') return !item.isPublished
+              return true
+            })
+            .map(item => (
+              <TableRow key={item.id}>
+                <TableCell>{item.title}</TableCell>
+                <TableCell>{item.source}</TableCell>
+                <TableCell>{item.date}</TableCell>
+                <TableCell>{item.isPublished ? 'Có' : 'Nháp'}</TableCell>
+                <TableCell align="right">
+                  <Button size="small" onClick={() => edit(item)}>
+                    Sửa
+                  </Button>
+                  <Button
+                    size="small"
+                    color="error"
+                    onClick={() => remove(item)}
                   >
-                    Không có tin nào.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <NewsFormModal
-        open={editing !== null}
-        item={editing}
-        isNew={isNew}
-        onClose={() => setEditing(null)}
-        onSubmit={handleSubmit}
-      />
-    </section>
+                    Xóa
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+        </TableBody>
+      </Table>
+      <Dialog open={Boolean(form)} onClose={() => setForm(null)} fullWidth>
+        <DialogTitle>{form?.id ? 'Sửa tin' : 'Thêm tin'}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField
+              label="Tiêu đề"
+              value={form?.title || ''}
+              onChange={event => patchForm({ title: event.target.value })}
+              required
+            />
+            <TextField
+              label="Nguồn"
+              value={form?.source || ''}
+              onChange={event => patchForm({ source: event.target.value })}
+            />
+            <TextField
+              label="Ngày"
+              value={form?.date || ''}
+              onChange={event => patchForm({ date: event.target.value })}
+            />
+            <TextField
+              label="Link bài"
+              value={form?.href || ''}
+              onChange={event => patchForm({ href: event.target.value })}
+            />
+            <TextField
+              label="Link ảnh"
+              value={form?.imageSrc || ''}
+              onChange={event => patchForm({ imageSrc: event.target.value })}
+            />
+            <TextField
+              label="Thứ tự"
+              type="number"
+              value={form?.sortOrder ?? 0}
+              onChange={event => patchForm({ sortOrder: event.target.value })}
+            />
+            <Stack direction="row" sx={{ alignItems: 'center' }}>
+              <Typography>Xuất bản</Typography>
+              <Switch
+                checked={Boolean(form?.isPublished)}
+                onChange={event =>
+                  patchForm({ isPublished: event.target.checked })
+                }
+              />
+            </Stack>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setForm(null)}>Hủy</Button>
+          <Button variant="contained" onClick={save}>
+            Lưu
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Stack>
   )
 }
